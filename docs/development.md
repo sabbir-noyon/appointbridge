@@ -1,0 +1,61 @@
+# Development setup
+
+Use a disposable single-site WordPress installation. Keep the database, WordPress configuration, logs, and test mail separate from other sites. See the [compatibility matrix](compatibility.md) for the supported targets and verification status.
+
+## Requirements
+
+- PHP 8.3 or later. PHP 8.5 is recommended for the current development lane. Use 64-bit PHP with mysqli and mysqlnd. Enable OpenSSL for TLS. The Windows development environment also uses mbstring, curl, intl, DOM, XML, and zip.
+- Composer 2.11.3 for the reference setup and WP-CLI 2.12.0 for provisioning and smoke checks.
+- MariaDB 10.11 or MySQL 8.4 with InnoDB, a dedicated database, and a dedicated fixture user.
+- Node 24.23.0 and its bundled npm 11.21.3 for frontend tooling. The PHP Foundation checks run with PHP and Composer.
+
+Run Composer from the plugin root and use the checked-in lockfile. If you use a portable PHAR, invoke it with the same PHP binary you use for your local site.
+
+```sh
+composer install
+composer test
+composer lint
+composer compatibility
+```
+
+## WordPress fixture
+
+Install a clean WordPress site using a version in the matrix. Set `WP_ENVIRONMENT_TYPE` to `local`, configure a local database endpoint in `wp-config.php`, assign credentials for this fixture database, and expose the development site on loopback. Keep fixture credentials in local runtime configuration. Place the checkout in the site's `wp-content/plugins/appointbridge` directory or link that directory to the checkout.
+
+Run the following from the plugin root with WP-CLI on your PATH. Replace the WordPress path with your fixture path.
+
+```sh
+wp --path=/path/to/wordpress core version
+wp --path=/path/to/wordpress plugin activate appointbridge
+APPOINTBRIDGE_ALLOW_FIXTURES=1 wp --path=/path/to/wordpress eval-file "$PWD/tools/dev/verify-foundation.php"
+```
+
+For the database fixture, confirm `SELECT VERSION(), @@default_storage_engine;` returns your configured engine and `InnoDB`. Use a fresh database when reproducing initial install and migration checks. The schema uses the WordPress table prefix followed by `stlabab_`. Keep the WordPress prefix at or below 37 characters.
+
+For TCP, use verified TLS. Set `APPOINTBRIDGE_DB_CA_FILE` in `wp-config.php` to the absolute path of the test CA certificate and match `DB_HOST` to the server certificate's subject alternative name. A connection to `127.0.0.1` uses an IP subject alternative name. For a Unix socket, set `DB_HOST` to the form `localhost:/absolute/path/to/mysql.sock`.
+
+## Native Windows artifacts
+
+These versions reproduce the Windows development tooling. Download into an ignored, project-scoped runtime directory such as `.appointbridge-dev/` and check the publisher's hash or signature before extracting. Use the publisher's instructions if a required system runtime such as the Visual C++ redistributable is missing.
+
+| Artifact | Version and download | Recorded checksum |
+| --- | --- | --- |
+| PHP NTS x64 | [8.5.13 ZIP](https://downloads.php.net/~windows/releases/archives/php-8.5.13-nts-Win32-vs17-x64.zip) | SHA-256 `4ae6c72bc0ca4f6b8f3e9b107874bae0135699f3aabe6c26a1f6103d040eea97` |
+| Composer | [2.11.3 PHAR](https://getcomposer.org/download/2.11.3/composer.phar) | SHA-256 `04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec` |
+| Node x64 | [24.23.0 ZIP](https://nodejs.org/dist/v24.23.0/node-v24.23.0-win-x64.zip) | SHA-256 `7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772` |
+| PHP minimum NTS x64 | [8.3.37 ZIP](https://downloads.php.net/~windows/releases/php-8.3.37-nts-Win32-vs16-x64.zip) | SHA-256 `38808a798485e1c0938dfcce7e942131415fc6c7834f83a5a85a4c4edb5539d6` |
+| MySQL x64 | [8.4.13.1 ZIP](https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.zip) | Signature verified with Oracle's release key. SHA-256 `b96b13299bd0e74deaf543ae77d7aea5dac57bfae24ae30902d8899912a43382` |
+| MariaDB x64 | [10.11.20 ZIP](https://archive.mariadb.org/mariadb-10.11.20/winx64-packages/mariadb-10.11.20-winx64.zip) | SHA-256 `aad30008fd9ce30c12366edc6414920d8596e69d7db94de50c63642a6e2982c3` |
+| WordPress | [7.1.5 ZIP](https://wordpress.org/wordpress-7.1.5.zip) | Publisher SHA-1 `d7d004a092a4e8f2b28dc8f4089a11fea9a38807` |
+| WP-CLI | [2.12.0 release](https://github.com/wp-cli/wp-cli/releases/tag/v2.12.0) | Use the publisher's checksums for a standalone download. |
+| Mailpit x64 | [1.24.1 release](https://github.com/axllent/mailpit/releases/tag/v1.24.1) | Use the publisher's checksums for a standalone download. |
+
+PowerShell's `Get-FileHash -Algorithm SHA256 -LiteralPath <artifact>` computes an archive digest. For the WordPress archive, use the checksum in the [WordPress release archive](https://wordpress.org/download/releases/). MariaDB lists mirrors and hashes in its [release metadata](https://downloads.mariadb.org/rest-api/mariadb/10.11.20/).
+
+Use explicit executable paths or a shell-local PATH for portable PHP and Node. For MariaDB, give the process its own data directory and loopback port. Use the vendor's [MariaDB ZIP instructions](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/installing-mariadb/binary-packages/installing-mariadb-windows-zip-packages) for a fresh installation. If you serve WordPress with PHP's built-in Windows server, use it for single-request smoke checks. Concurrency verification requires separate PHP processes or a multi-worker server.
+
+## Linux and CI
+
+Use the [Foundation workflow](../.github/workflows/foundation.yml) for the PHP, WordPress, and database versions. On a Linux host with Docker, PHP, Composer, OpenSSL and WP-CLI, run `DB_IMAGE=mariadb:10.11.20 WP_VERSION=6.9.12 bash tools/ci/wordpress-foundation.sh` to provision and verify a disposable lane. The MySQL lane uses `mysql:8.4.13.1` and WordPress 7.1.5. Use distinct fixture databases and ports when running multiple lanes on one host.
+
+For local email checks, route WordPress test mail to a loopback SMTP catcher such as Mailpit. Disable relay and forwarding, use only synthetic addresses under `.test`, and verify acceptance in the catcher's inbox. Disconnecting the catcher should leave the test site unable to send externally.
