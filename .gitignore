@@ -1,0 +1,7 @@
+/.appointbridge-dev/
+/.playwright-mcp/
+/.phpunit.cache/
+/vendor/
+/node_modules/
+/build/
+/dist/

@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<ruleset name="AppointBridge">
+    <description>WordPress conventions and security checks with Composer autoloading.</description>
+    <file>appointbridge.php</file>
+    <file>uninstall.php</file>
+    <file>src</file>
+    <arg name="extensions" value="php"/>
+    <rule ref="WordPress-Core">
+        <!-- Composer class files and internal APIs follow PSR-4 naming. -->
+        <exclude name="WordPress.Files.FileName"/>
+        <exclude name="WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid"/>
+        <exclude name="WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase"/>
+        <exclude name="WordPress.NamingConventions.ValidVariableName.PropertyNotSnakeCase"/>
+        <exclude name="WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase"/>
+    </rule>
+    <rule ref="WordPress.Security"/>
+    <rule ref="WordPress.DB"/>
+</ruleset>
