@@ -16,4 +16,4 @@ Deactivation preserves tables and capabilities. Opt-in uninstall verifies all ta
 
 The [fixture](../tools/dev/verify-foundation.php) exercises separate sessions, rollback, savepoints, guarded projections, migration lock exclusion, repeat/resume and ownership checks against an isolated WordPress database. Database driver and internal error diagnostics contain no contact data or credentials. WPCS exceptions are confined to the authoritative connection adapter for checked native warnings, internal errors and two direct mysqli primitives. Prepared statement values and identifier allowlists are still required.
 
-Booking writes and independent booking race/commit acknowledgment proofs are subsequent engineering gates.
+The [core booking engine](booking-engine.md) describes reservation writes and executable race and commit-acknowledgment proofs.
