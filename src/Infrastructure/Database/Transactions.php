@@ -31,40 +31,54 @@ final class Transactions {
 	 * @param bool     $write      Whether to acquire the mutation guard.
 	 */
 	private function run( callable $operation, bool $write ): mixed {
-		$this->connection->begin();
+		for ( $attempt = 0; ; ++$attempt ) {
+			$this->connection->begin();
 
-		try {
-			$gate = $this->connection->select(
-				'SELECT owner, schema_version, maintenance FROM ' . $this->tables->sql( 'schema_gate' ) .
-				' WHERE id = 1 LOCK IN SHARE MODE'
-			);
-
-			if ( count( $gate ) !== 1 || SchemaDefinition::OWNER !== $gate[0]['owner']
-				|| SchemaDefinition::VERSION !== (int) $gate[0]['schema_version'] || 0 !== (int) $gate[0]['maintenance']
-			) {
-				throw new \RuntimeException( 'The AppointBridge schema is not ready.' );
-			}
-
-			if ( $write ) {
-				$guard = $this->connection->select(
-					'SELECT id FROM ' . $this->tables->sql( 'mutation_guard' ) . ' WHERE id = 1 FOR UPDATE'
-				);
-				if ( count( $guard ) !== 1 ) {
-					throw new \RuntimeException( 'The AppointBridge mutation guard is missing.' );
-				}
-			}
-
-			$result = $operation( $this->connection );
-			$this->connection->commit();
-
-			return $result;
-		} catch ( \Throwable $failure ) {
 			try {
-				$this->connection->rollback();
-			} catch ( \Throwable ) {
-				$this->connection->close();
+				return $this->admitAndRun( $operation, $write );
+			} catch ( \Throwable $failure ) {
+				$retry = $write && $attempt < 2 && $failure instanceof DatabaseException
+					&& ! $failure->isCommitOutcomeUnknown() && in_array( $failure->getCode(), array( 1205, 1213 ), true );
+				try {
+					$this->connection->rollback();
+				} catch ( \Throwable ) {
+					$this->connection->close();
+					throw $failure;
+				}
+				if ( ! $retry ) {
+					throw $failure;
+				}
+
+				// No locks are held while staggering a replay of the entire operation.
+				usleep( random_int( 10000, 30000 ) * ( $attempt + 1 ) );
 			}
-			throw $failure;
 		}
+	}
+
+	private function admitAndRun( callable $operation, bool $write ): mixed {
+		$gate = $this->connection->select(
+			'SELECT owner, schema_version, maintenance FROM ' . $this->tables->sql( 'schema_gate' ) .
+			' WHERE id = 1 LOCK IN SHARE MODE'
+		);
+
+		if ( count( $gate ) !== 1 || SchemaDefinition::OWNER !== $gate[0]['owner']
+			|| SchemaDefinition::VERSION !== (int) $gate[0]['schema_version'] || 0 !== (int) $gate[0]['maintenance']
+		) {
+			throw new \RuntimeException( 'The AppointBridge schema is not ready.' );
+		}
+
+		if ( $write ) {
+			$guard = $this->connection->select(
+				'SELECT id FROM ' . $this->tables->sql( 'mutation_guard' ) . ' WHERE id = 1 FOR UPDATE'
+			);
+			if ( count( $guard ) !== 1 ) {
+				throw new \RuntimeException( 'The AppointBridge mutation guard is missing.' );
+			}
+		}
+
+		$result = $operation( $this->connection );
+		$this->connection->commit();
+
+		return $result;
 	}
 }
