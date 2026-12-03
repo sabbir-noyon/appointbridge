@@ -56,6 +56,8 @@ Use explicit executable paths or a shell-local PATH for portable PHP and Node. F
 
 ## Linux and CI
 
-Use the [Foundation workflow](../.github/workflows/foundation.yml) for the PHP, WordPress, and database versions. On a Linux host with Docker, PHP, Composer, OpenSSL and WP-CLI, run `DB_IMAGE=mariadb:10.11.20 WP_VERSION=6.9.12 bash tools/ci/wordpress-foundation.sh` to provision and verify a disposable lane. The MySQL lane uses `mysql:8.4.13.1` and WordPress 7.1.5. Use distinct fixture databases and ports when running multiple lanes on one host.
+The fixture downloads the official ZIP for the pinned WordPress version and verifies all core checksums before installation. WP-CLI 2.12.0 can truncate long paths when extracting the default tarball.
+
+Use the [Foundation workflow](../.github/workflows/foundation.yml) for the PHP, WordPress, and database versions. On a Linux host with Docker, PHP with ZipArchive, Composer, OpenSSL and WP-CLI, run `DB_IMAGE=mariadb:10.11.20 WP_VERSION=6.9.12 bash tools/ci/wordpress-foundation.sh` to provision and verify a disposable lane. The MySQL lane uses `mysql:8.4.13.1` and WordPress 7.1.5. Use distinct fixture databases and ports when running multiple lanes on one host.
 
 For local email checks, route WordPress test mail to a loopback SMTP catcher such as Mailpit. Disable relay and forwarding, use only synthetic addresses under `.test`, and verify acceptance in the catcher's inbox. Disconnecting the catcher should leave the test site unable to send externally.

@@ -46,7 +46,8 @@ docker exec --env MYSQL_PWD="$MYSQL_PASSWORD" "$label" "$db_client" --protocol=t
 export APPOINTBRIDGE_CI_DB_HOST="$(docker port "$label" 3306/tcp)"
 
 cd "$fixture/wordpress"
-wp core download --version="$WP_VERSION"
+# The WP-CLI 2.12.0 tar extractor can truncate long paths in WordPress core.
+wp core download "https://wordpress.org/wordpress-${WP_VERSION}.zip"
 wp core verify-checksums --version="$WP_VERSION"
 cat > wp-config.php <<'PHP'
 <?php
