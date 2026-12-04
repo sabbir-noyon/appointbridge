@@ -78,6 +78,8 @@ A production package contains `appointbridge.php`, `uninstall.php`, `readme.txt`
 
 The admin bundle uses WordPress's React runtime. The public form has no React dependency and mounts only when the plugin renders the booking block or shortcode. The native editor preview describes configuration and never mounts a live booking form.
 
+The booking block supports WordPress wide alignment where the theme offers it. For a wider shortcode, place the Shortcode block inside a wide Group block and set the group's content width to suit the page. Both embeds adapt to their containing layout and also work in standard content columns.
+
 ## Run browser verification on a local fixture
 
 Use the project-owned loopback WordPress fixture with fictional review data. Build the current frontend and copy the production tree into the fixture before testing. `tools/dev/seed-ui-review.php` is an opt-in WP-CLI helper for an empty fixture. The public verifier expects its four generated page IDs. Keep any review cookies and fixture records in the ignored runtime and protect them from command output.

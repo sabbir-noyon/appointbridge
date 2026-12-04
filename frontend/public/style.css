@@ -129,7 +129,7 @@
 
 .appointbridge-booking .ab-public-content { display: grid; gap: 16px; margin: 0; }
 .appointbridge-booking .ab-public-content > p { margin: 0; }
-.appointbridge-booking .ab-public-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px; }
+.appointbridge-booking .ab-public-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .appointbridge-booking .ab-public-cards:empty { display: none; }
 
 .appointbridge-booking :is(.ab-public-button, .ab-public-secondary, .ab-public-card, .ab-public-time, .ab-public-calendar-nav, .ab-public-calendar-date) {
@@ -157,9 +157,11 @@
     text-align: start;
 }
 
-.appointbridge-booking :is(.ab-public-card, .ab-public-time):hover {
-    border-color: var(--abp-royal);
-    background: #f7f9ff;
+@media (hover: hover) {
+    .appointbridge-booking :is(.ab-public-card, .ab-public-time)[aria-pressed='false']:hover {
+        border-color: #8292ad;
+        background: var(--abp-canvas);
+    }
 }
 
 .appointbridge-booking .ab-public-card[aria-pressed='true'],
@@ -207,6 +209,8 @@
     opacity: 1;
     cursor: default;
 }
+
+.appointbridge-booking :is(.ab-public-card, .ab-public-time):focus:not(:focus-visible) { outline: none; }
 
 .appointbridge-booking :is(.ab-public-step, .ab-public-button, .ab-public-secondary, .ab-public-card, .ab-public-time, .ab-public-calendar-date, .ab-public-calendar-nav, .ab-public-field input, .ab-public-privacy a, .ab-public-checkbox input):focus-visible,
 .appointbridge-booking :is(.ab-public-heading, .ab-public-feedback):focus-visible {
@@ -272,6 +276,16 @@
     white-space: nowrap;
 }
 
+@container appointbridge-booking (min-width: 760px) {
+    .appointbridge-booking .ab-public-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+
+@container appointbridge-booking (min-width: 1000px) {
+    .appointbridge-booking .ab-public-shell { grid-template-columns: 248px minmax(0, 1fr); }
+    .appointbridge-booking .ab-public-sidebar { padding-inline: 24px; }
+    .appointbridge-booking .ab-public-date-layout { gap: 24px; }
+}
+
 @container appointbridge-booking (max-width: 620px) {
     .appointbridge-booking .ab-public-shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
     .appointbridge-booking .ab-public-sidebar { display: none; }
@@ -284,7 +298,6 @@
 
 @container appointbridge-booking (max-width: 360px) {
     .appointbridge-booking .ab-public-main { padding: 16px; }
-    .appointbridge-booking .ab-public-cards { grid-template-columns: minmax(0, 1fr); }
     .appointbridge-booking .ab-public-actions > button { flex: 1 1 auto; }
     .appointbridge-booking .ab-public-detail { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
