@@ -42,6 +42,18 @@ try {
     await page.screenshot({ path: join(process.env.AB_REVIEW_SCREENSHOTS, 'admin-overdue-empty.png'), fullPage: true });
   }
   await page.unrouteAll({ behavior: 'wait' });
+  await page.getByRole('navigation', { name: 'AppointBridge navigation' }).getByRole('link', { name: 'Overview' }).click();
+  const future = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
+  await page.getByLabel('From (UTC)', { exact: true }).fill(future);
+  await page.getByLabel('To (UTC)', { exact: true }).fill(future);
+  const dashboard = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.searchParams.get('rest_route') === '/appointbridge/v1/admin/dashboard' &&
+      url.searchParams.get('from') === future && url.searchParams.get('to') === future;
+  });
+  await page.getByRole('button', { name: 'Apply dates' }).click();
+  assert.equal((await dashboard).status(), 200);
+  await page.getByText('No upcoming appointments in this date range.').waitFor();
 
   let writes = 0;
   page.on('request', (request) => {
@@ -54,5 +66,5 @@ try {
   const iframePreview = page.frameLocator('iframe[name="editor-canvas"]').getByText('Visitors can request an appointment here.', { exact: false });
   await Promise.any([preview.first().waitFor({ timeout: 15000 }), iframePreview.first().waitFor({ timeout: 15000 })]);
   assert.equal(writes, 0);
-  console.log('PASS genuine second-page cursor and overdue database filter, and native Gutenberg inert editor preview.');
+  console.log('PASS genuine second-page cursor, overdue database filter, changed dashboard range, and native Gutenberg inert editor preview.');
 } finally { await browser.close(); }
