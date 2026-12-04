@@ -172,6 +172,7 @@ foreach ($laneConfig in $lanes) {
             Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $plugin.FullName
         }
         Copy-Item -LiteralPath (Join-Path $repo 'src') -Destination $plugin.FullName -Recurse
+        Copy-Item -LiteralPath (Join-Path $repo 'blocks') -Destination $plugin.FullName -Recurse
         $composerEnvironment = @{
             COMPOSER_DISABLE_NETWORK = '1'
             COMPOSER_HOME = Join-Path $fixture.FullName 'composer-home'

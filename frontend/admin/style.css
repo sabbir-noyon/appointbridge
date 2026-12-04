@@ -1,0 +1,124 @@
+#appointbridge-admin {
+  --ab-navy: #111c30;
+  --ab-royal: #4f6fe8;
+  --ab-action: #3655c7;
+  --ab-action-hover: #2844aa;
+  --ab-canvas: #f1f5f9;
+  --ab-surface: #fff;
+  --ab-text: #182338;
+  --ab-muted: #50617a;
+  --ab-line: #d4dfea;
+  --ab-error: #a32030;
+  --ab-success: #12694a;
+  --ab-warning: #82430b;
+  font: 14px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  margin: 16px 16px 24px 0;
+  color: var(--ab-text);
+  container: appointbridge-admin / inline-size;
+}
+
+#appointbridge-admin *, #appointbridge-admin *::before, #appointbridge-admin *::after { box-sizing: border-box; }
+#appointbridge-admin :focus-visible { outline: 3px solid var(--ab-action); outline-offset: 3px; }
+#appointbridge-admin h1, #appointbridge-admin h2, #appointbridge-admin h3 {
+  color: var(--ab-text); line-height: 1.25; margin: 0 0 8px; overflow-wrap: anywhere;
+}
+#appointbridge-admin h1 { font-size: clamp(25px, 3cqi, 34px); letter-spacing: -.03em; font-weight: 740; }
+#appointbridge-admin h2 { font-size: 20px; font-weight: 690; }
+#appointbridge-admin h3 { font-size: 16px; font-weight: 680; }
+#appointbridge-admin p { margin: 0 0 12px; color: var(--ab-muted); font-size: inherit; }
+#appointbridge-admin p:last-child { margin-bottom: 0; }
+#appointbridge-admin .ab-shell {
+  display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 76vh;
+  border: 1px solid var(--ab-line); background: var(--ab-canvas); border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(17, 28, 48, .07);
+}
+#appointbridge-admin .ab-shell[data-collapsed] { grid-template-columns: 76px minmax(0, 1fr); }
+#appointbridge-admin .ab-sidebar {
+  min-width: 0; padding: 16px 12px; border-start-start-radius: 11px; border-end-start-radius: 11px;
+  background: var(--ab-navy); color: #e1eafa;
+}
+#appointbridge-admin .ab-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 24px; min-height: 42px; }
+#appointbridge-admin .ab-mark {
+  flex: 0 0 32px; height: 32px; display: grid; place-items: center;
+  background: var(--ab-action); color: #fff; border-radius: 8px; font-size: 18px;
+}
+#appointbridge-admin .ab-brand-name { color: #fff; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+#appointbridge-admin .ab-collapse {
+  display: grid; place-items: center; min-width: 32px; min-height: 36px; margin-inline-start: auto;
+  background: transparent; color: #e1eafa; border: 1px solid #526482; border-radius: 8px; cursor: pointer;
+}
+#appointbridge-admin .ab-collapse:hover { background: #243655; }
+#appointbridge-admin .ab-navigation { display: grid; gap: 4px; }
+#appointbridge-admin .ab-navigation a {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px;
+  text-decoration: none; color: #e0e9fc; font-weight: 580; border-radius: 8px; overflow-wrap: anywhere;
+}
+#appointbridge-admin .ab-navigation a:hover { background: #263858; color: #fff; }
+#appointbridge-admin .ab-navigation a[aria-current="page"] { background: var(--ab-action); color: #fff; font-weight: 740; }
+#appointbridge-admin .ab-sidebar :focus-visible { outline-color: #c4d4ff; }
+#appointbridge-admin [data-collapsed] .ab-brand-name,
+#appointbridge-admin [data-collapsed] .ab-nav-label { display: none; }
+#appointbridge-admin [data-collapsed] .ab-brand { flex-direction: column; align-items: center; }
+#appointbridge-admin [data-collapsed] .ab-collapse { margin: 0; }
+#appointbridge-admin [data-collapsed] .ab-navigation a { justify-content: center; }
+#appointbridge-admin .ab-main { padding: clamp(16px, 3cqi, 32px); min-width: 0; }
+#appointbridge-admin .ab-main:focus { outline: none; }
+#appointbridge-admin .ab-skip {
+  position: absolute; inset-inline-start: 16px; inset-block-start: 48px; z-index: 2;
+  transform: translateY(-400%); padding: 8px 16px; border-radius: 8px; color: #fff; background: var(--ab-action);
+}
+#appointbridge-admin .ab-skip:focus { transform: translateY(0); }
+#appointbridge-admin .ab-card {
+  padding: clamp(14px, 2.2cqi, 24px); margin-block: 12px; min-width: 0;
+  border: 1px solid var(--ab-line); border-radius: 10px; background: var(--ab-surface);
+  box-shadow: 0 1px 5px rgba(17, 28, 48, .04);
+}
+#appointbridge-admin .ab-actions, #appointbridge-admin .ab-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+#appointbridge-admin .ab-actions { align-items: flex-end; margin-block: 12px; }
+#appointbridge-admin .ab-grid > * { flex: 1 1 180px; min-width: 0; }
+#appointbridge-admin .ab-field { display: grid; gap: 4px; min-width: 0; margin-block: 8px; }
+#appointbridge-admin .ab-field label, #appointbridge-admin label.ab-field { font-weight: 650; }
+#appointbridge-admin input:not([type=checkbox]):not([type=radio]), #appointbridge-admin select, #appointbridge-admin textarea {
+  max-width: 100%; width: auto; min-height: 40px; border: 1px solid #94a6bd;
+  border-radius: 8px; color: var(--ab-text); background-color: #fff;
+  font: inherit; margin: 0; padding: 6px 10px;
+}
+#appointbridge-admin .ab-field textarea { min-height: 84px; }
+#appointbridge-admin .ab-button, #appointbridge-admin .ab-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+  border: 1px solid transparent; border-radius: 8px; padding: 7px 13px;
+  font: inherit; font-weight: 680; text-decoration: none; cursor: pointer; text-align: center;
+}
+#appointbridge-admin .ab-button { color: #fff; background: var(--ab-action); }
+#appointbridge-admin .ab-button:hover { color: #fff; background: var(--ab-action-hover); }
+#appointbridge-admin .ab-secondary { color: #24385c; background: #fff; border-color: #aab9cc; }
+#appointbridge-admin .ab-secondary:hover { background: #eaf0fb; }
+#appointbridge-admin button:disabled { opacity: .65; cursor: not-allowed; }
+#appointbridge-admin .ab-alert {
+  color: var(--ab-error); background: #fff0f2; border: 1px solid #e9b8c0; border-radius: 8px;
+  padding: 12px; margin-block: 12px; overflow-wrap: anywhere;
+}
+#appointbridge-admin .ab-table-wrapper { overflow-x: auto; max-width: 100%; overflow-wrap: normal; }
+#appointbridge-admin .ab-table { width: 100%; text-align: start; border-collapse: collapse; }
+#appointbridge-admin .ab-table :is(th, td) {
+  padding: 10px 8px; border-bottom: 1px solid var(--ab-line); text-align: start; vertical-align: top; overflow-wrap: anywhere;
+}
+#appointbridge-admin .ab-table th { background: var(--ab-canvas); color: #30445f; }
+#appointbridge-admin dialog {
+  max-width: min(680px, 90vw); max-height: 88vh; border: 1px solid var(--ab-line); border-radius: 12px; padding: 24px;
+}
+#appointbridge-admin dialog::backdrop { background: rgba(17, 28, 48, .55); }
+@container appointbridge-admin (max-width: 825px) {
+  #appointbridge-admin .ab-shell, #appointbridge-admin .ab-shell[data-collapsed] { grid-template-columns: minmax(0, 1fr); }
+  #appointbridge-admin .ab-sidebar { border-radius: 11px 11px 0 0; }
+  #appointbridge-admin .ab-brand, #appointbridge-admin [data-collapsed] .ab-brand {
+    flex-direction: row; margin-block-end: 6px;
+  }
+  #appointbridge-admin [data-collapsed] .ab-collapse { margin-inline-start: auto; }
+  #appointbridge-admin .ab-navigation { display: flex; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #appointbridge-admin *, #appointbridge-admin *::before, #appointbridge-admin *::after {
+    animation-duration: .01ms !important; transition-duration: .01ms !important;
+  }
+}

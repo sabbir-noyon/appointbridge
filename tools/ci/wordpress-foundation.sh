@@ -82,7 +82,7 @@ php "$fixture/install.php" "$fixture/wordpress"
 plugin="$fixture/wordpress/wp-content/plugins/appointbridge"
 mkdir -p "$plugin"
 cp "$repo"/{appointbridge.php,uninstall.php,readme.txt,composer.json,composer.lock} "$plugin/"
-cp -R "$repo/src" "$plugin/"
+cp -R "$repo/src" "$repo/blocks" "$plugin/"
 COMPOSER_ROOT_VERSION=0.1.0 composer --working-dir="$plugin" install --no-dev --no-interaction --classmap-authoritative
 wp plugin activate appointbridge
 APPOINTBRIDGE_ALLOW_FIXTURES=1 wp eval-file "$repo/tools/dev/verify-foundation.php"

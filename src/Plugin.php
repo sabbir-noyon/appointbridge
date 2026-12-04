@@ -6,6 +6,9 @@
 namespace SabbirTechLabs\AppointBridge;
 
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\Lifecycle;
+use SabbirTechLabs\AppointBridge\Presentation\AdminScreen;
+use SabbirTechLabs\AppointBridge\Presentation\Assets;
+use SabbirTechLabs\AppointBridge\Presentation\Embeds;
 use SabbirTechLabs\AppointBridge\Rest\Route;
 use Throwable;
 
@@ -18,6 +21,10 @@ final class Plugin {
 		register_deactivation_hook( $pluginFile, array( self::class, 'deactivate' ) );
 		add_action( 'admin_init', array( self::class, 'upgrade' ) );
 		Route::install();
+
+		$assets = new Assets( $pluginFile );
+		( new AdminScreen( $assets ) )->register();
+		( new Embeds( $pluginFile, $assets ) )->register();
 	}
 
 	public static function activate( bool $networkWide ): void {

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "appointbridge/booking",
+  "version": "0.1.0",
+  "title": "AppointBridge Booking",
+  "category": "widgets",
+  "icon": "calendar-alt",
+  "description": "Let visitors request an appointment using your AppointBridge catalog and schedule.",
+  "textdomain": "appointbridge",
+  "editorScript": "appointbridge-booking-editor",
+  "supports": {
+    "html": false
+  }
+}
