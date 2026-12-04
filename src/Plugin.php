@@ -6,15 +6,18 @@
 namespace SabbirTechLabs\AppointBridge;
 
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\Lifecycle;
+use SabbirTechLabs\AppointBridge\Rest\Route;
 use Throwable;
 
 final class Plugin {
 	public const PURGE_ON_UNINSTALL_OPTION = 'appointbridge_purge_on_uninstall';
+	public const BUSINESS_NAME_OPTION      = 'appointbridge_business_name';
 
 	public static function register( string $pluginFile ): void {
 		register_activation_hook( $pluginFile, array( self::class, 'activate' ) );
 		register_deactivation_hook( $pluginFile, array( self::class, 'deactivate' ) );
 		add_action( 'admin_init', array( self::class, 'upgrade' ) );
+		Route::install();
 	}
 
 	public static function activate( bool $networkWide ): void {

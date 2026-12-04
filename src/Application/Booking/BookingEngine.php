@@ -127,9 +127,10 @@ final class BookingEngine {
 					$windows    = $this->store->windows( $db, $staff, $day );
 					$slots      = Calendar::availability( $day, $policy['zone'], $windows, (int) $assignment['duration_minutes'], $now, (int) $policy['notice_minutes'], (int) $policy['horizon_days'] );
 					return array(
-						'date'  => $day,
-						'zone'  => $policy['zone'],
-						'slots' => $this->unoccupied( $db, $staff, $slots ),
+						'date'                   => $day,
+						'zone'                   => $policy['zone'],
+						'privacy_notice_version' => (int) $policy['privacy_notice_version'],
+						'slots'                  => $this->unoccupied( $db, $staff, $slots ),
 					);
 				} catch ( \InvalidArgumentException ) {
 					return new BookingFailure( 'invalid_input' );

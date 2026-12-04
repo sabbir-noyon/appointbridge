@@ -64,7 +64,7 @@ final class Transactions {
 		if ( count( $gate ) !== 1 || SchemaDefinition::OWNER !== $gate[0]['owner']
 			|| SchemaDefinition::VERSION !== (int) $gate[0]['schema_version'] || 0 !== (int) $gate[0]['maintenance']
 		) {
-			throw new \RuntimeException( 'The AppointBridge schema is not ready.' );
+			throw new MaintenanceException( 'The AppointBridge schema is not ready.' );
 		}
 
 		if ( $write ) {
@@ -72,7 +72,7 @@ final class Transactions {
 				'SELECT id FROM ' . $this->tables->sql( 'mutation_guard' ) . ' WHERE id = 1 FOR UPDATE'
 			);
 			if ( count( $guard ) !== 1 ) {
-				throw new \RuntimeException( 'The AppointBridge mutation guard is missing.' );
+				throw new MaintenanceException( 'The AppointBridge mutation guard is missing.' );
 			}
 		}
 
