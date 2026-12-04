@@ -1,0 +1,245 @@
+param(
+    [ValidateSet('All', 'Floor', 'Current')]
+    [string] $Lane = 'All'
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
+$runtime = Join-Path $repo '.appointbridge-dev'
+$fixtureTool = Join-Path $PSScriptRoot 'rest-fixture.php'
+$verifier = Join-Path $PSScriptRoot 'verify-rest.php'
+$composer = Join-Path $runtime 'downloads/composer.phar'
+$tempRoot = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path.TrimEnd('\')
+$lanes = @(
+    @{ Name = 'Floor'; Php = 'php83/php.exe'; Archive = 'wp69.zip'; Sha1 = 'ac55c27c163f4bafb244ff6d4c08d5b8c98ec793'; DbPort = 18431 }
+    @{ Name = 'Current'; Php = 'php/php.exe'; Archive = 'wordpress.zip'; Sha1 = 'd7d004a092a4e8f2b28dc8f4089a11fea9a38807'; DbPort = 18435 }
+)
+
+function Start-FixtureProcess {
+    param([string] $Php, [string[]] $Arguments, [hashtable] $Environment, [string] $Directory)
+
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Php
+    $start.WorkingDirectory = $Directory
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in $Arguments) {
+        $start.ArgumentList.Add($argument)
+    }
+    foreach ($name in $Environment.Keys) {
+        $start.Environment[$name] = $Environment[$name]
+    }
+
+    $process = [Diagnostics.Process]::Start($start)
+    return @{
+        Process = $process
+        Output = $process.StandardOutput.ReadToEndAsync()
+        Error = $process.StandardError.ReadToEndAsync()
+    }
+}
+
+function Stop-FixtureProcess {
+    param([hashtable] $Handle)
+
+    if ($null -ne $Handle) {
+        if (!$Handle.Process.HasExited) {
+            $Handle.Process.Kill($true)
+            $Handle.Process.WaitForExit()
+        }
+        $Handle.Process.Dispose()
+    }
+}
+
+function Invoke-FixtureProcess {
+    param([string] $Php, [string[]] $Arguments, [hashtable] $Environment, [int] $TimeoutSeconds = 120)
+
+    $handle = Start-FixtureProcess $Php $Arguments $Environment $repo
+    try {
+        if (!$handle.Process.WaitForExit($TimeoutSeconds * 1000)) {
+            throw 'Fixture command timed out.'
+        }
+        return @{
+            Code = $handle.Process.ExitCode
+            Output = $handle.Output.GetAwaiter().GetResult()
+            Error = $handle.Error.GetAwaiter().GetResult()
+        }
+    } finally {
+        Stop-FixtureProcess $handle
+    }
+}
+
+function Get-FixturePort {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    try {
+        $listener.Start()
+        return $listener.LocalEndpoint.Port
+    } finally {
+        $listener.Stop()
+    }
+}
+
+function Wait-FixtureServer {
+    param([hashtable] $Server, [string] $Url, [string] $Prefix)
+
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.UseProxy = $false
+    $handler.AllowAutoRedirect = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds(1)
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            if ($Server.Process.HasExited) {
+                throw 'Fixture PHP web server exited before readiness.'
+            }
+            try {
+                $body = $client.GetStringAsync("$Url/__appointbridge_fixture_$Prefix").GetAwaiter().GetResult()
+                if ($body -ceq $Prefix) {
+                    return
+                }
+            } catch {
+                # Wait for the owned PHP server to begin accepting connections.
+            }
+            Start-Sleep -Milliseconds 100
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'Fixture PHP web server did not become ready.'
+    } finally {
+        $client.Dispose()
+    }
+}
+
+function Protect-FixtureOutput {
+    param([string] $Text, [object] $Sessions, [string] $Password)
+
+    if ($Password) {
+        $Text = $Text.Replace($Password, '[redacted]')
+    }
+    foreach ($session in $Sessions.PSObject.Properties.Value) {
+        $value = $session.cookie.Split('=', 2)[1]
+        foreach ($token in @($session.cookie, $value, [Uri]::UnescapeDataString($value), $session.nonce)) {
+            if ($token) {
+                $Text = $Text.Replace($token, '[redacted]')
+            }
+        }
+    }
+    return $Text.Trim()
+}
+
+if (!(Test-Path -LiteralPath $verifier -PathType Leaf)) {
+    throw 'The REST verifier script is missing.'
+}
+
+$configuration = Get-Content -LiteralPath (Join-Path $runtime 'secrets.dpapi.json') -Raw | ConvertFrom-Json
+$dbPassword = ConvertFrom-SecureString (ConvertTo-SecureString $configuration.dbApp) -AsPlainText
+
+foreach ($laneConfig in $lanes) {
+    if ('All' -ne $Lane -and $Lane -ne $laneConfig.Name) {
+        continue
+    }
+
+    $archive = Join-Path $runtime ('downloads/' + $laneConfig.Archive)
+    if ($laneConfig.Sha1 -ne (Get-FileHash -LiteralPath $archive -Algorithm SHA1).Hash) {
+        throw 'The WordPress fixture archive checksum did not match.'
+    }
+    $php = Join-Path $runtime $laneConfig.Php
+    $prefix = 'abrest_' + [Guid]::NewGuid().ToString('N').Substring(0, 12) + '_'
+    $fixturePath = Join-Path $tempRoot $prefix
+    $fixture = New-Item -ItemType Directory -Path $fixturePath
+    $site = Join-Path $fixture.FullName 'wordpress'
+    $port = Get-FixturePort
+    $url = "http://127.0.0.1:$port"
+    $fixtureEnvironment = @{
+        APPOINTBRIDGE_ALLOW_FIXTURES = '1'
+        AB_REST_URL = $url
+        AB_REST_PREFIX = $prefix
+        AB_REST_SITE_PATH = $site
+        AB_REST_ROUTER = $fixtureTool
+        AB_REST_DB_HOST = "127.0.0.1:$($laneConfig.DbPort)"
+        AB_REST_DB_CA = Join-Path $runtime 'tls/ca.pem'
+        AB_REST_DB_PASSWORD = $dbPassword
+        AB_REST_PLUGIN_DB_HOST = ''
+        AB_REST_OWNER = [Guid]::NewGuid().ToString('N')
+    }
+    $server = $null
+    $cleanupSucceeded = $false
+
+    try {
+        Expand-Archive -LiteralPath $archive -DestinationPath $fixture.FullName
+        $plugin = New-Item -ItemType Directory -Path (Join-Path $site 'wp-content/plugins/appointbridge')
+        foreach ($file in 'appointbridge.php', 'uninstall.php', 'readme.txt', 'composer.json', 'composer.lock') {
+            Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $plugin.FullName
+        }
+        Copy-Item -LiteralPath (Join-Path $repo 'src') -Destination $plugin.FullName -Recurse
+        $composerEnvironment = @{
+            COMPOSER_DISABLE_NETWORK = '1'
+            COMPOSER_HOME = Join-Path $fixture.FullName 'composer-home'
+            COMPOSER_ROOT_VERSION = '0.1.0'
+        }
+        $installArgs = @($composer, "--working-dir=$($plugin.FullName)", 'install', '--no-dev', '--no-interaction', '--classmap-authoritative')
+        $install = Invoke-FixtureProcess $php $installArgs $composerEnvironment
+        if ($install.Code -ne 0) {
+            throw 'Could not install the fixture plugin production autoloader.'
+        }
+
+        $setup = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'setup') $fixtureEnvironment
+        if ($setup.Code -ne 0) {
+            throw "WordPress fixture setup failed in lane $($laneConfig.Name) (exit $($setup.Code))."
+        }
+        try {
+            $sessions = ConvertFrom-Json -InputObject $setup.Output -ErrorAction Stop
+        } catch {
+            throw 'The fixture did not return valid session JSON.'
+        }
+        foreach ($role in 'admin', 'bookings', 'customers', 'none') {
+            if ($sessions.$role.cookie -notmatch '^wordpress_logged_in_[a-f0-9]+=.+' -or $sessions.$role.nonce -notmatch '^[a-f0-9]{10}$') {
+                throw 'The fixture did not return the expected session pairs.'
+            }
+        }
+
+        $listen = "127.0.0.1:$port"
+        $serverArgs = @('-d', 'zend.exception_ignore_args=1', '-S', $listen, '-t', $site, $fixtureTool)
+        $server = Start-FixtureProcess $php $serverArgs $fixtureEnvironment $site
+        Wait-FixtureServer $server $url $prefix
+
+        $testEnvironment = $fixtureEnvironment.Clone()
+        $testEnvironment.AB_REST_SESSION = $setup.Output.Trim()
+        Write-Output "Verifying REST in lane $($laneConfig.Name)."
+        $result = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $verifier) $testEnvironment 240
+        foreach ($output in $result.Output, $result.Error) {
+            $message = Protect-FixtureOutput $output $sessions $dbPassword
+            if ($message) {
+                Write-Output $message
+            }
+        }
+        if ($result.Code -ne 0) {
+            throw "REST verification failed in lane $($laneConfig.Name) (exit $($result.Code))."
+        }
+        Stop-FixtureProcess $server
+        $server = $null
+        foreach ($uninstallMode in 'retain', 'purge') {
+            $verification = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, $uninstallMode) $fixtureEnvironment
+            $success = "PASS WordPress uninstall $uninstallMode."
+            if ($verification.Code -ne 0 -or $verification.Output.Trim() -cne $success) {
+                throw "WordPress uninstall verification failed for $uninstallMode in lane $($laneConfig.Name)."
+            }
+            Write-Output $success
+        }
+    } finally {
+        Stop-FixtureProcess $server
+        if (Test-Path -LiteralPath (Join-Path $fixture.FullName 'fixture-owner') -PathType Leaf) {
+            $cleanup = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'cleanup') $fixtureEnvironment
+            $cleanupSucceeded = $cleanup.Code -eq 0
+        } else {
+            $cleanupSucceeded = $true
+        }
+        $resolved = (Resolve-Path -LiteralPath $fixture.FullName).Path
+        if (!$cleanupSucceeded) {
+            throw "Fixture cleanup failed for prefix $prefix. The fixture directory remains available for recovery."
+        }
+        if ($resolved.StartsWith($tempRoot + '\', [StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -ceq $prefix) {
+            Remove-Item -LiteralPath $resolved -Recurse -Force
+        }
+    }
+}
