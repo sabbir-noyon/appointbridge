@@ -1,0 +1,19 @@
+{
+  "name": "appointbridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build/frontend.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/frontend/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.32",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  }
+}
