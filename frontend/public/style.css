@@ -1,0 +1,294 @@
+.appointbridge-booking.ab-public-mounted {
+    --abp-navy: #111c30;
+    --abp-royal: #4f6fe8;
+    --abp-action: #3153cc;
+    --abp-action-hover: #2643ad;
+    --abp-canvas: #f1f5f9;
+    --abp-surface: #fff;
+    --abp-text: #182338;
+    --abp-muted: #4b5c75;
+    --abp-line: #ccd7e6;
+    --abp-selected: #edf2ff;
+    --abp-success: #146443;
+    --abp-warn: #754809;
+    --abp-error: #9e2c31;
+    --abp-radius: 12px;
+    container: appointbridge-booking / inline-size;
+    color: var(--abp-text);
+    color-scheme: light;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    text-align: start;
+}
+
+.appointbridge-booking :where([class^='ab-public-'], [class^='ab-public-'] *) {
+    box-sizing: border-box;
+}
+
+.appointbridge-booking .ab-public-shell {
+    display: grid;
+    grid-template-columns: minmax(188px, 0.34fr) minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+    min-height: 420px;
+    border: 1px solid var(--abp-line);
+    border-radius: var(--abp-radius);
+    background: var(--abp-surface);
+    box-shadow: 0 12px 36px #111c3014;
+}
+
+.appointbridge-booking .ab-public-sidebar {
+    min-width: 0;
+    padding: 28px 18px;
+    border-start-start-radius: calc(var(--abp-radius) - 1px);
+    border-end-start-radius: calc(var(--abp-radius) - 1px);
+    background: var(--abp-navy);
+    color: #eef4ff;
+}
+
+.appointbridge-booking .ab-public-sidebar-title {
+    margin: 0 0 24px;
+    padding-inline: 8px;
+    color: #fff;
+    font: 700 1rem/1.35 system-ui, sans-serif;
+}
+
+.appointbridge-booking .ab-public-step-nav ol {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.appointbridge-booking .ab-public-step-nav li { margin: 0; }
+
+.appointbridge-booking .ab-public-step {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #bbc8de;
+    font: 600 0.875rem/1.35 system-ui, sans-serif;
+    text-align: start;
+}
+
+.appointbridge-booking .ab-public-step-number {
+    display: grid;
+    place-items: center;
+    min-height: 28px;
+    border: 1px solid #7a8ba7;
+    border-radius: 50%;
+    font-size: 0.75rem;
+}
+
+.appointbridge-booking .ab-public-step[aria-current] {
+    border-color: #91a7ff;
+    background: #273b69;
+    color: #fff;
+}
+
+.appointbridge-booking .ab-public-step[aria-current] .ab-public-step-number {
+    border-color: #b9c8ff;
+    background: #dce5ff;
+    color: var(--abp-navy);
+}
+
+.appointbridge-booking .ab-public-step.is-complete { color: #fff; }
+.appointbridge-booking .ab-public-step.is-complete .ab-public-step-number { border-color: #b0e4ce; color: #b0e4ce; }
+.appointbridge-booking .ab-public-step-link { cursor: pointer; }
+.appointbridge-booking .ab-public-step-link:hover { background: #263754; color: #fff; }
+
+.appointbridge-booking .ab-public-aside-summary {
+    margin: 24px 8px 0;
+    padding-block-start: 16px;
+    border-block-start: 1px solid #536580;
+    color: #cbd7eb;
+    font-size: 0.8125rem;
+}
+
+.appointbridge-booking .ab-public-aside-summary strong { color: #fff; }
+.appointbridge-booking .ab-public-aside-summary p { margin: 4px 0 0; }
+.appointbridge-booking .ab-public-main { min-width: 0; padding: clamp(20px, 5cqi, 42px); }
+.appointbridge-booking .ab-public-progress { display: none; }
+
+.appointbridge-booking .ab-public-heading {
+    margin: 0 0 20px;
+    color: var(--abp-navy);
+    font: 700 clamp(1.4rem, 4cqi, 2.1rem)/1.2 system-ui, sans-serif;
+    letter-spacing: -0.02em;
+}
+
+.appointbridge-booking .ab-public-content { display: grid; gap: 16px; margin: 0; }
+.appointbridge-booking .ab-public-content > p { margin: 0; }
+.appointbridge-booking .ab-public-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 12px; }
+.appointbridge-booking .ab-public-cards:empty { display: none; }
+
+.appointbridge-booking :is(.ab-public-button, .ab-public-secondary, .ab-public-card, .ab-public-time, .ab-public-calendar-nav, .ab-public-calendar-date) {
+    appearance: none;
+    min-width: 0;
+    margin: 0;
+    font: inherit;
+    text-transform: none;
+    text-decoration: none;
+    letter-spacing: normal;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.appointbridge-booking .ab-public-card {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-height: 60px;
+    padding: 16px;
+    border: 1px solid var(--abp-line);
+    border-radius: 10px;
+    background: var(--abp-surface);
+    color: var(--abp-text);
+    text-align: start;
+}
+
+.appointbridge-booking :is(.ab-public-card, .ab-public-time):hover {
+    border-color: var(--abp-royal);
+    background: #f7f9ff;
+}
+
+.appointbridge-booking .ab-public-card[aria-pressed='true'],
+.appointbridge-booking .ab-public-time[aria-pressed='true'] {
+    border-color: var(--abp-action);
+    background: var(--abp-selected);
+    box-shadow: inset 0 0 0 1px var(--abp-action);
+}
+
+.appointbridge-booking .ab-public-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.appointbridge-booking .ab-public-card-heading strong { min-width: 0; font-weight: 700; }
+.appointbridge-booking .ab-public-check { flex: 0 0 auto; color: var(--abp-action); font-weight: 700; }
+.appointbridge-booking .ab-public-description { color: var(--abp-muted); font-size: 0.875rem; white-space: pre-line; }
+.appointbridge-booking .ab-public-card-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--abp-muted); font-size: 0.875rem; }
+
+.appointbridge-booking .ab-public-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--abp-line);
+}
+
+.appointbridge-booking :is(.ab-public-button, .ab-public-secondary) {
+    justify-self: start;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--abp-action);
+    border-radius: 8px;
+    background: var(--abp-action);
+    color: #fff;
+    font-weight: 650;
+    text-align: center;
+}
+
+.appointbridge-booking .ab-public-button:hover { background: var(--abp-action-hover); border-color: var(--abp-action-hover); color: #fff; }
+.appointbridge-booking .ab-public-secondary { border-color: var(--abp-line); background: var(--abp-surface); color: var(--abp-action-hover); }
+.appointbridge-booking .ab-public-secondary:hover { border-color: var(--abp-action); background: var(--abp-selected); color: var(--abp-action-hover); }
+.appointbridge-booking :is(.ab-public-button, .ab-public-secondary, .ab-public-calendar-nav, .ab-public-calendar-date):disabled {
+    border-color: #d3dde9;
+    background: #eef2f7;
+    color: #516078;
+    opacity: 1;
+    cursor: default;
+}
+
+.appointbridge-booking :is(.ab-public-step, .ab-public-button, .ab-public-secondary, .ab-public-card, .ab-public-time, .ab-public-calendar-date, .ab-public-calendar-nav, .ab-public-field input, .ab-public-privacy a, .ab-public-checkbox input):focus-visible,
+.appointbridge-booking :is(.ab-public-heading, .ab-public-feedback):focus-visible {
+    outline: 3px solid var(--abp-action);
+    outline-offset: 3px;
+}
+
+.appointbridge-booking .ab-public-sidebar .ab-public-step:focus-visible { outline-color: #b9c8ff; }
+.appointbridge-booking .ab-public-date-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr)); align-items: start; gap: 16px; }
+.appointbridge-booking .ab-public-calendar { min-width: 0; padding: 12px; border: 1px solid var(--abp-line); border-radius: 10px; background: var(--abp-surface); }
+.appointbridge-booking .ab-public-calendar-header { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; text-align: center; gap: 4px; margin-block-end: 8px; }
+.appointbridge-booking .ab-public-calendar-nav { min-height: 44px; padding: 0; border: 1px solid var(--abp-line); border-radius: 8px; background: var(--abp-surface); color: var(--abp-text); font-size: 1.45rem; line-height: 1; }
+.appointbridge-booking .ab-public-calendar-days { width: 100%; table-layout: fixed; margin: 0; border: 0; border-collapse: separate; border-spacing: 2px; }
+.appointbridge-booking .ab-public-calendar-days :is(th, td) { padding: 0; border: 0; background: transparent; color: var(--abp-muted); font-size: 0.8125rem; text-align: center; }
+.appointbridge-booking .ab-public-calendar-date { width: 100%; min-height: 38px; padding: 2px; border: 1px solid transparent; border-radius: 6px; background: var(--abp-canvas); color: var(--abp-text); font-weight: 650; }
+.appointbridge-booking .ab-public-calendar-date:disabled { border-color: transparent; background: #f7f9fc; color: #6a778c; }
+.appointbridge-booking :is(.ab-public-calendar-nav, .ab-public-calendar-date):not(:disabled):hover { border-color: var(--abp-royal); background: var(--abp-selected); }
+.appointbridge-booking .ab-public-calendar-date[aria-pressed='true']:not(:disabled) { border-color: var(--abp-action); background: var(--abp-action); color: #fff; }
+.appointbridge-booking .ab-public-availability { display: grid; gap: 8px; min-width: 0; }
+.appointbridge-booking .ab-public-subheading { margin: 0 0 4px; color: var(--abp-navy); font: 700 1rem/1.35 system-ui, sans-serif; }
+.appointbridge-booking .ab-public-availability p { margin: 0; }
+.appointbridge-booking .ab-public-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 8px; }
+.appointbridge-booking .ab-public-time { position: relative; display: grid; gap: 2px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--abp-line); border-radius: 8px; background: var(--abp-surface); color: var(--abp-text); text-align: start; }
+.appointbridge-booking .ab-public-time-offset { color: var(--abp-muted); font-size: 0.75rem; }
+.appointbridge-booking .ab-public-time-mark { position: absolute; inset-block-start: 6px; inset-inline-end: 8px; color: var(--abp-action); }
+.appointbridge-booking .ab-public-time[aria-pressed='true'] strong { padding-inline-end: 14px; }
+
+.appointbridge-booking .ab-public-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px; }
+.appointbridge-booking .ab-public-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.appointbridge-booking .ab-public-field label { color: var(--abp-text); font-weight: 650; }
+.appointbridge-booking .ab-public-field input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; margin: 0; padding: 8px 12px; border: 1px solid var(--abp-line); border-radius: 8px; background: var(--abp-surface); color: var(--abp-text); font: inherit; box-shadow: none; }
+.appointbridge-booking .ab-public-field input[aria-invalid] { border-color: var(--abp-error); }
+.appointbridge-booking .ab-public-field-error { margin: 0; color: var(--abp-error); font-size: 0.875rem; }
+.appointbridge-booking .ab-public-privacy { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--abp-line); border-radius: 8px; background: var(--abp-canvas); }
+.appointbridge-booking .ab-public-privacy a { justify-self: start; color: var(--abp-action-hover); text-decoration: underline; text-underline-offset: 0.16em; }
+.appointbridge-booking .ab-public-checkbox { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.appointbridge-booking .ab-public-checkbox input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--abp-action); }
+
+.appointbridge-booking :is(.ab-public-help, .ab-public-loading) { color: var(--abp-muted); font-size: 0.875rem; }
+.appointbridge-booking .ab-public-empty { padding: 16px; border: 1px dashed var(--abp-line); border-radius: 8px; background: var(--abp-canvas); color: var(--abp-muted); }
+.appointbridge-booking .ab-public-empty p { margin: 0 0 12px; }
+.appointbridge-booking .ab-public-feedback { display: grid; justify-items: start; gap: 8px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--abp-line); border-radius: 8px; }
+.appointbridge-booking .ab-public-feedback p { margin: 0; }
+.appointbridge-booking .ab-public-feedback ul { margin: 0; padding-inline-start: 20px; }
+.appointbridge-booking .ab-public-error a { color: inherit; text-decoration: underline; }
+.appointbridge-booking .ab-public-error { border-color: #e2a8a9; background: #fff2f2; color: var(--abp-error); }
+.appointbridge-booking .ab-public-info { border-color: #a7b8ef; background: var(--abp-selected); color: #273f84; }
+.appointbridge-booking .ab-public-pending { justify-self: start; padding: 6px 10px; border: 1px solid #e4c585; border-radius: 6px; background: #fff6dd; color: var(--abp-warn); font-weight: 650; }
+.appointbridge-booking .ab-public-review { display: grid; margin: 0; padding: 4px 16px; border: 1px solid var(--abp-line); border-radius: 10px; }
+.appointbridge-booking .ab-public-detail { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); gap: 8px; padding-block: 8px; }
+.appointbridge-booking .ab-public-detail + .ab-public-detail { border-block-start: 1px solid #e2e8f2; }
+.appointbridge-booking .ab-public-detail dt { color: var(--abp-muted); font-weight: 650; }
+.appointbridge-booking .ab-public-detail dd { margin: 0; }
+.appointbridge-booking .ab-public-reference { color: var(--abp-text); font-family: ui-monospace, Consolas, monospace; text-align: start; user-select: all; }
+
+.appointbridge-booking .ab-public-sr-only {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+@container appointbridge-booking (max-width: 620px) {
+    .appointbridge-booking .ab-public-shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .appointbridge-booking .ab-public-sidebar { display: none; }
+    .appointbridge-booking .ab-public-progress { display: grid; gap: 8px; margin: 0 0 16px; }
+    .appointbridge-booking .ab-public-progress-meta { color: var(--abp-muted); font-size: 0.875rem; font-weight: 650; }
+    .appointbridge-booking .ab-public-progress-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+    .appointbridge-booking .ab-public-progress-bar span { height: 4px; border-radius: 3px; background: #d5dfef; }
+    .appointbridge-booking .ab-public-progress-bar .is-current { background: var(--abp-royal); }
+}
+
+@container appointbridge-booking (max-width: 360px) {
+    .appointbridge-booking .ab-public-main { padding: 16px; }
+    .appointbridge-booking .ab-public-cards { grid-template-columns: minmax(0, 1fr); }
+    .appointbridge-booking .ab-public-actions > button { flex: 1 1 auto; }
+    .appointbridge-booking .ab-public-detail { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .appointbridge-booking :is(.ab-public-button, .ab-public-secondary, .ab-public-card, .ab-public-time) { transition: background-color 120ms ease, border-color 120ms ease; }
+}
