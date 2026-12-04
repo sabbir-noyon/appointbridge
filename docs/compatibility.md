@@ -11,7 +11,9 @@ AppointBridge targets 64-bit PHP 8.3 or later, single-site WordPress 6.9 or late
 | Alternate engine | 7.1.5 | 8.5.13 | MySQL 8.4.13 (vendor package update 8.4.13.1) | Lifecycle, default uninstall retention, opt-in purge and verified TLS passed. |
 | Alternate PHP | 7.1.5 | 8.4 | MariaDB 10.11 | Pending. |
 
-The [CI workflow](../.github/workflows/foundation.yml) provides two Linux Foundation lanes. The core booking suite additionally passed on native Windows with PHP 8.3.37 and 8.5.13 against MariaDB 10.11.20 and MySQL 8.4.13. Independent database sessions verified booking races, and the real commit-acknowledgment fixture passed on both database engines. See the [booking verification guide](booking-engine.md) for reproducible commands.
+Both Linux WordPress lanes run lifecycle checks and the standalone booking regression against their disposable InnoDB container over verified TLS. The booking regression covers independent-session intake races, competing catalog and booking writes, and scheduling boundaries. Hosted execution of this addition is pending. [Foundation workflow](../.github/workflows/foundation.yml)
+
+The core booking suite passed on native Windows with PHP 8.3.37 and 8.5.13 against MariaDB 10.11.20 and MySQL 8.4.13. The separate real-engine fault suite verifies write rejection and rollback, lock handling, and recovery after a lost commit acknowledgment. It uses the native Windows fixtures and passed on both engines. [Booking verification guide](booking-engine.md)
 
 ## Database connections
 

@@ -86,6 +86,7 @@ cp -R "$repo/src" "$plugin/"
 COMPOSER_ROOT_VERSION=0.1.0 composer --working-dir="$plugin" install --no-dev --no-interaction --classmap-authoritative
 wp plugin activate appointbridge
 APPOINTBRIDGE_ALLOW_FIXTURES=1 wp eval-file "$repo/tools/dev/verify-foundation.php"
+
 # Keep a fictional row to distinguish retention from schema recreation.
 wp eval 'global $wpdb; if (false === $wpdb->insert("wp_stlabab_services", ["name" => "Fictional Consultation", "description" => "CI retention fixture", "duration_minutes" => 45, "active" => 1, "created_utc" => "2030-01-01 00:00:00", "updated_utc" => "2030-01-01 00:00:00"])) { exit(2); }'
 wp plugin deactivate appointbridge
@@ -98,3 +99,15 @@ wp plugin uninstall appointbridge --skip-delete
 wp eval 'global $wpdb; if (get_option("appointbridge_schema_version") || get_role("administrator")->has_cap("appointbridge_manage_bookings") || "0" !== (string)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s", "wp_stlabab_services")) || !$wpdb->get_var("SELECT ID FROM wp_users LIMIT 1")) { exit(2); }'
 wp plugin activate appointbridge
 APPOINTBRIDGE_ALLOW_FIXTURES=1 wp eval-file "$repo/tools/dev/verify-foundation.php"
+
+# Run the standalone verifier with the production autoloader from this fixture.
+booking_fixture="$fixture/booking"
+mkdir -p "$booking_fixture/tools/dev"
+cp "$repo/tools/dev/verify-booking.php" "$booking_fixture/tools/dev/"
+ln -s "$plugin/vendor" "$booking_fixture/vendor"
+APPOINTBRIDGE_ALLOW_FIXTURES=1 \
+  AB_BOOKING_DB_HOST="$APPOINTBRIDGE_CI_DB_HOST" \
+  AB_BOOKING_DB_CA="$APPOINTBRIDGE_CI_CA" \
+  AB_BOOKING_DB_USER="$MYSQL_USER" \
+  AB_BOOKING_DB_PASSWORD="$MYSQL_PASSWORD" \
+  php "$booking_fixture/tools/dev/verify-booking.php"
