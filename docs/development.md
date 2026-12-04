@@ -61,3 +61,9 @@ The fixture downloads the official ZIP for the pinned WordPress version and veri
 Use the [Foundation workflow](../.github/workflows/foundation.yml) for the PHP, WordPress, and database versions. On a Linux host with Docker, PHP with ZipArchive, Composer, OpenSSL and WP-CLI, run `DB_IMAGE=mariadb:10.11.20 WP_VERSION=6.9.12 bash tools/ci/wordpress-foundation.sh` to provision and verify a disposable lane. The MySQL lane uses `mysql:8.4.13.1` and WordPress 7.1.5. Use distinct fixture databases and ports when running multiple lanes on one host.
 
 For local email checks, route WordPress test mail to a loopback SMTP catcher such as Mailpit. Disable relay and forwarding, use only synthetic addresses under `.test`, and verify acceptance in the catcher's inbox. Disconnecting the catcher should leave the test site unable to send externally.
+
+## WordPress REST fixture on Windows
+
+With both project-local database listeners running, use `./tools/dev/start-rest-fixtures.ps1 -Lane All` from PowerShell 7. Use `Floor` for PHP 8.3 with WordPress 6.9.12 and MariaDB, or `Current` for PHP 8.5 with WordPress 7.1.5 and MySQL. The launcher uses the existing project-local runtimes, TLS CA, cached official WordPress ZIPs and database settings. It installs a production dependency copy in a fresh temporary fixture path and uses a random database table prefix. Fixtures use synthetic contacts, no external mail, and loopback-only web servers. The launcher removes its fixture tables and files after verification. If cleanup fails, retain the reported prefix and inspect the fixture ownership marker before recovery.
+
+The suite drives real HTTP and WordPress cookie sessions. Run the standalone booking and fault suites as well for deterministic session ordering and write-by-write rollback coverage. See [booking-engine verification](booking-engine.md).
