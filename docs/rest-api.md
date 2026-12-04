@@ -8,12 +8,15 @@ Send mutation bodies as UTF-8 JSON objects of at most 16 KiB. Read parameters be
 
 | Method and path | Inputs and response |
 | --- | --- |
+| GET `/booking-context` | Returns `zone`, `today`, inclusive `last_date`, `notice_minutes`, `now_utc`, `privacy_notice_version` and a nullable `privacy_url`. |
 | GET `/services` | Paged active service summaries with ID, name, description, display price and duration. |
 | GET `/staff` | Paged active staff summaries for the required `service_id`. |
 | GET `/availability` | Required `service_id`, `staff_id` and business-local `date` in YYYY-MM-DD. Returns date, IANA time zone, privacy notice version and slots with UTC starts and ends, local labels and offsets. |
 | POST `/bookings` | Requires `Idempotency-Key` with a fresh UUIDv7. The body includes `service_id`, `staff_id`, `start_utc`, `name`, `email`, `privacy_acknowledged`, and `privacy_notice_version`. `phone` is optional. The public form may send an empty string in the optional `honeypot` field. UTC timestamps use YYYY-MM-DDTHH:MM:SSZ. |
 
 The first successful submission returns HTTP 201 and an immutable receipt containing `reference`, `received_at` and the original `status`. Replaying the same key and payload returns HTTP 200 with the identical receipt, even after the booking's state changes. Retain the original key and request until the client receives a definitive result. Availability is advisory. The booking transaction checks live capacity, notice, horizon and admission before reserving time.
+
+New guest intents require a published same-site WordPress privacy policy and acknowledgment of the current AppointBridge version. Publish the actual policy in WordPress Settings → Privacy. When the notice text or selected page changes, advance the version in AppointBridge Business Settings so in-flight clients are prompted to reread and acknowledge it. Committed receipt replay remains available under the existing replay rules even when the notice is temporarily unavailable.
 
 The public routes accept guests and expose no customer identity or history. The throttles use the transport peer. Proxy headers are not trusted. Sites behind a reverse proxy may share a peer budget until trusted proxy configuration is available.
 
@@ -28,10 +31,14 @@ Use the WordPress logged-in cookie plus a nonce created with `wp_create_nonce( '
 | `/admin/staff/{id}/schedule`, `/admin/staff/{id}/schedule/{date}` | GET with a bounded `from` and `to` date range, PATCH weekly windows or a dated override, DELETE a dated override. Requires `appointbridge_manage_services`. |
 | `/admin/bookings`, `/admin/bookings/{id}` | GET list or detail. POST the public booking fields and intent header to create on behalf of a customer. Requires `appointbridge_manage_bookings`. Booking detail includes its contact snapshot only with `appointbridge_view_customers`. |
 | `/admin/bookings/{id}/transition` | POST `expected_version`, target `status`, and optional `reason_code`. Requires `appointbridge_manage_bookings`. |
+| `/admin/bookings/context` | GET the booking policy and privacy link with `appointbridge_manage_bookings`. |
+| `/admin/bookings/{id}/availability` | GET with target `staff_id`, business-local `date` and current `expected_version`. Requires `appointbridge_manage_bookings`. Returns authoritative target availability while accounting for the booking's own capacity. Other existing reservations stay protected. |
 | `/admin/bookings/{id}/reschedule` | POST `expected_version`, `staff_id` and `start_utc`. Requires `appointbridge_manage_bookings`. |
 | `/admin/customers`, `/admin/customers/{id}`, `/admin/customers/search` | GET paged customer summaries or detail, POST name or exact email filters to search. Requires `appointbridge_view_customers`. PATCH a profile with `expected_version` and contact fields also requires `appointbridge_edit_customers`. |
 | `/admin/dashboard` | GET database counts over a bounded `from` and `to` UTC date range. Requires `appointbridge_manage_bookings`. |
 | `/admin/settings` | GET or PATCH business settings. Requires `appointbridge_manage_settings`. Changing purge-on-uninstall additionally requires WordPress `delete_plugins`. |
+
+The booking list accepts `status`, `service_id`, `staff_id`, UTC `from` and `to`, an exact `reference`, and `pending=stale|overdue` before pagination. Stale means a pending request has been waiting at least 24 hours. Overdue means its scheduled start has passed. The filters do not alter booking state.
 
 Service creation requires `name` and `duration_minutes`. Staff creation requires `name`. Supply a dated closure as `date` and an empty `windows` array, or supply the replacement working windows. Weekly changes supply a `weekly` object keyed by ISO weekday. Customer profile corrections leave the independent contact snapshot of each booking intact. Booking changes use the version returned by a fresh read. A stale version requires refreshing the record before asking the operator to confirm the change again.
 

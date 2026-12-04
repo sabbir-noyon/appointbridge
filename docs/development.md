@@ -62,6 +62,30 @@ Use the [Foundation workflow](../.github/workflows/foundation.yml) for the PHP, 
 
 For local email checks, route WordPress test mail to a loopback SMTP catcher such as Mailpit. Disable relay and forwarding, use only synthetic addresses under `.test`, and verify acceptance in the catcher's inbox. Disconnecting the catcher should leave the test site unable to send externally.
 
+## Build the WordPress interfaces
+
+Use Node.js 22 or later and the npm lockfile. Build from the product root.
+
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+npm run build
+composer install --no-dev --classmap-authoritative
+```
+
+A production package contains `appointbridge.php`, `uninstall.php`, `readme.txt`, `composer.json`, `composer.lock`, `src/`, `blocks/`, the five files produced in `build/`, and the production-only `vendor/`. Development dependencies, internal records and fixture tools stay outside the package. Assets are compiled during packaging. WordPress installers do not need Node.js or Composer at runtime.
+
+The admin bundle uses WordPress's React runtime. The public form has no React dependency and mounts only when the plugin renders the booking block or shortcode. The native editor preview describes configuration and never mounts a live booking form.
+
+## Run browser verification on a local fixture
+
+Use the project-owned loopback WordPress fixture with fictional review data. Build the current frontend and copy the production tree into the fixture before testing. `tools/dev/seed-ui-review.php` is an opt-in WP-CLI helper for an empty fixture. The public verifier expects its four generated page IDs. Keep any review cookies and fixture records in the ignored runtime and protect them from command output.
+
+The desktop runners use locally installed Playwright Core with an existing Chromium-family browser. Set `APPOINTBRIDGE_ALLOW_FIXTURES=1`, `AB_REVIEW_EDGE` to the Edge executable and optionally `AB_REVIEW_SCREENSHOTS` to an authorized private destination. Run `tools/dev/verify-public-browser.mjs` for the complete booking flow and `tools/dev/verify-admin-browser.mjs` and `tools/dev/verify-embed-browser.mjs` for the admin workspace, configuration, pagination and editor. The authenticated paths use privately staged local cookie sessions. The booking lifecycle runner `tools/dev/verify-booking-browser.mjs` accepts optional fixture terminal appointment IDs for completion/no-show verification.
+
+The browser response-loss fixture drops the browser response after a successful upstream booking. Separate native fault tests exercise a database commit acknowledgment lost at the database boundary.
+
 ## WordPress REST fixture on Windows
 
 With both project-local database listeners running, use `./tools/dev/start-rest-fixtures.ps1 -Lane All` from PowerShell 7. Use `Floor` for PHP 8.3 with WordPress 6.9.12 and MariaDB, or `Current` for PHP 8.5 with WordPress 7.1.5 and MySQL. The launcher uses the existing project-local runtimes, TLS CA, cached official WordPress ZIPs and database settings. It installs a production dependency copy in a fresh temporary fixture path and uses a random database table prefix. Fixtures use synthetic contacts, no external mail, and loopback-only web servers. The launcher removes its fixture tables and files after verification. If cleanup fails, retain the reported prefix and inspect the fixture ownership marker before recovery.

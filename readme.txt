@@ -7,15 +7,25 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
-Foundation for managing services, staff schedules and appointment bookings in WordPress.
+Manage services, schedules and appointment requests in WordPress.
 
 == Description ==
 
-This development version installs the database foundation and grants AppointBridge capabilities to administrators. It requires a single-site installation, 64-bit PHP with mysqli and a supported InnoDB database. For direct TCP, configure a trusted database CA through APPOINTBRIDGE_DB_CA_FILE before activation. An explicitly configured local Unix socket is also supported subject to the host's database configuration.
+AppointBridge provides an administration workspace for bookings, services, staff schedules, customers and business settings. Visitors can request an appointment through the AppointBridge Booking block or the [appointbridge_booking] shortcode. A booking receipt acknowledges the request. The business confirms appointments separately.
 
-Deactivation preserves data. Uninstall also preserves data unless the appointbridge_purge_on_uninstall option was explicitly enabled.
+The installed plugin requires single-site WordPress, 64-bit PHP with mysqli, and a supported MySQL or MariaDB database using InnoDB. For direct TCP database access, configure a trusted database CA through APPOINTBRIDGE_DB_CA_FILE before activation.
+
+== Installation ==
+
+1. Install and activate the compiled AppointBridge package.
+2. Open AppointBridge in WordPress administration to configure your business time zone, services, staff assignments and working hours.
+3. Publish a WordPress privacy policy page, select it in Settings → Privacy and review the AppointBridge privacy notice version before taking bookings.
+4. Add the AppointBridge Booking block or use [appointbridge_booking] on a page.
+
+Deactivation and standard uninstall preserve plugin data. An administrator with permission to delete plugins can opt into removing AppointBridge data during uninstall. Notification preferences are available in the workspace. Email delivery processing is pending.
 
 == Changelog ==
 
 = 0.1.0 =
-* Foundation for activation, repeatable migrations, capability ownership and guarded storage.
+* Appointment management workspace and public booking through a native block and shortcode.
+* Guarded booking, repeatable migrations, capability-based access and idempotent receipts.
