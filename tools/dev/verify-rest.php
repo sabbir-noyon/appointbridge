@@ -328,6 +328,11 @@ $closed = $api(200, 'GET', "/admin/staff/$staff/schedule", null, $admin, ['from'
 restVerify($closed['overrides'][0]['mode'] === 'closed', 'Dated closure not projected.');
 $api(200, 'DELETE', "/admin/staff/$staff/schedule/$day");
 
+$context = $api(200, 'GET', '/booking-context', null, null);
+restVerify($context['zone'] === 'UTC' && $context['today'] === gmdate('Y-m-d') && $context['last_date'] >= $day && $context['notice_minutes'] === 0, 'Invalid authoritative booking context.');
+restVerify($context['privacy_notice_version'] === 1 && str_starts_with($context['privacy_url'], $base . '/'), 'Published privacy notice is missing.');
+$api(200, 'GET', '/admin/bookings/context', null, 'bookings');
+$api(403, 'GET', '/admin/bookings/context', null, 'customers');
 $public = $api(200, 'GET', '/services', null, null);
 $pretty = $http->request(200, 'GET', '/services', pretty: true);
 restVerify($public === $pretty && array_column($public['items'], 'id') === [$service], 'Public service visibility or pretty routing failed.');
@@ -370,6 +375,13 @@ restVerify($available['slots'][0]['start_utc'] === $day . 'T09:30:00Z', 'Occupie
 $list = $api(200, 'GET', '/admin/bookings', null, 'bookings', ['reference' => $receipt['reference']]);
 restVerify(count($list['items']) === 1 && !array_key_exists('contact', $list['items'][0]), 'Booking list disclosed contacts.');
 $id = $list['items'][0]['id'];
+$move = ['staff_id' => $staff, 'date' => $day, 'expected_version' => '1'];
+$ownSlots = $api(200, 'GET', "/admin/bookings/$id/availability", null, 'bookings', $move);
+restVerify($ownSlots['slots'][0]['start_utc'] === $payload['start_utc'], 'Move options did not preserve the booking’s own capacity.');
+$api(403, 'GET', "/admin/bookings/$id/availability", null, 'customers', $move);
+$api(409, 'GET', "/admin/bookings/$id/availability", null, 'bookings', array_replace($move, ['expected_version' => '2']));
+restVerify([] === $api(200, 'GET', '/admin/bookings', null, 'bookings', ['pending' => 'stale'])['items'], 'Fresh reservation is marked stale.');
+$api(400, 'GET', '/admin/bookings', null, 'bookings', ['pending' => 'invalid']);
 $redacted = $api(200, 'GET', "/admin/bookings/$id", null, 'bookings');
 restVerify(!array_key_exists('contact', $redacted) && !str_contains(json_encode($redacted), $payload['email']), 'Scoped booking reader received a contact.');
 $details = $api(200, 'GET', "/admin/bookings/$id");
@@ -426,6 +438,16 @@ try {
 		$db->execute('UPDATE ' . $gate . ' SET maintenance=0 WHERE id=1');
 	}
 	$api(200, 'GET', '/services', null, null);
+	$wpOptions = '`' . $prefix . 'options`';
+	$notice = $db->select("SELECT option_value FROM $wpOptions WHERE option_name = 'wp_page_for_privacy_policy'")[0]['option_value'];
+	$db->execute("UPDATE $wpOptions SET option_value = '0' WHERE option_name = 'wp_page_for_privacy_policy'");
+	try {
+		restVerify(null === $api(200, 'GET', '/booking-context', null, null)['privacy_url'], 'Missing privacy notice was not reported.');
+		$http->request(503, 'POST', '/bookings', array_replace($payload, ['start_utc' => $day . 'T14:00:00Z']), extraHeaders: ['Idempotency-Key: ' . restKey()], code: 'appointbridge_notice_unavailable');
+		restVerify($receipt === $http->request(200, 'POST', '/bookings', $payload, extraHeaders: $intent), 'Removing the notice prevented committed replay.');
+	} finally {
+		$db->execute("UPDATE $wpOptions SET option_value = ? WHERE option_name = 'wp_page_for_privacy_policy'", [$notice]);
+	}
 	restVerifyLostCommit($http, $db, $tables, $endpoint, $prefix, array_replace($payload, ['start_utc' => $day . 'T15:00:00Z']));
 	restVerifyBookingRace($db, $tables, $base, $prefix, $endpoint, array_replace($payload, ['start_utc' => $day . 'T16:00:00Z']));
 } finally {

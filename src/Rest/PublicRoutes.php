@@ -18,10 +18,17 @@ use SabbirTechLabs\AppointBridge\Infrastructure\Database\TableNames;
 
 final class PublicRoutes {
 	public static function register(): void {
+		Route::register( '/booking-context', 'GET', null, self::context( ... ) );
 		Route::register( '/services', 'GET', null, self::services( ... ) );
 		Route::register( '/staff', 'GET', null, self::staff( ... ) );
 		Route::register( '/availability', 'GET', null, self::availability( ... ) );
 		Route::register( '/bookings', 'POST', null, self::createBooking( ... ) );
+	}
+
+	private static function context( Request $request ): array {
+		$request->query();
+		$result = self::catalog( BookingContext::projection( ... ) );
+		return $result + array( 'privacy_url' => BookingContext::privacyUrl() );
 	}
 
 	private static function services( Request $request ): array {
@@ -91,7 +98,8 @@ final class PublicRoutes {
 
 		$key     = $request->header( 'Idempotency-Key' );
 		$peer    = $request->peer();
-		$receipt = Services::booking( static fn ( BookingEngine $engine ): array => $engine->create( $payload, $key, $peer ) );
+		$notice  = null !== BookingContext::privacyUrl();
+		$receipt = Services::booking( static fn ( BookingEngine $engine ): array => $engine->create( $payload, $key, $peer, null, $notice ) );
 		return Route::receipt( $receipt );
 	}
 

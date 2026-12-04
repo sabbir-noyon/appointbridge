@@ -32,11 +32,12 @@ final class BookingEngine {
 		#[\SensitiveParameter] array $input,
 		#[\SensitiveParameter] string $key,
 		#[\SensitiveParameter] ?string $peer = null,
-		?string $actorId = null
+		?string $actorId = null,
+		bool $noticeAvailable = true
 	): array {
 		$actor  = null === $actorId ? null : BookingInput::id( $actorId );
 		$result = $this->transactions->write(
-			function ( Connection $db ) use ( $input, $key, $peer, $actor ): array|BookingFailure {
+			function ( Connection $db ) use ( $input, $key, $peer, $actor, $noticeAvailable ): array|BookingFailure {
 				$now    = $this->now();
 				$policy = $this->store->policy( $db );
 				if ( null === $actor && ! $this->admission->coarse( $db, $now->getTimestamp(), $policy ) ) {
@@ -71,6 +72,10 @@ final class BookingEngine {
 
 					if ( null === $actor && ! $this->admission->creation( $db, $now->getTimestamp(), $policy, $client, $payload['email_key'] ) ) {
 						return new BookingFailure( 'rate_limited' );
+					}
+
+					if ( ! $noticeAvailable ) {
+						return new BookingFailure( 'notice_unavailable' );
 					}
 
 					if ( $payload['privacy_notice_version'] !== (int) $policy['privacy_notice_version'] ) {
@@ -145,6 +150,36 @@ final class BookingEngine {
 		return $result;
 	}
 
+	/** List authoritative move targets without releasing the existing booking. */
+	public function rescheduleAvailability( string $id, int $expected, string $staffId, string $day ): array {
+		$id    = BookingInput::id( $id );
+		$staff = BookingInput::id( $staffId );
+		$this->requireVersion( $expected );
+		Calendar::date( $day );
+
+		return $this->transactions->read(
+			function ( Connection $db ) use ( $id, $expected, $staff, $day ): array {
+				$now     = $this->now();
+				$booking = $this->store->booking( $db, $id, $expected );
+				$status  = (int) $booking['status'];
+				$this->requireMovable( $booking, $status, $now->format( 'Y-m-d H:i:s' ) );
+				$policy = $this->store->policy( $db );
+				$this->store->assignment( $db, $booking['service_id'], $staff );
+				if ( BookingStore::PENDING === $status ) {
+					$this->store->pendingCap( $db, $staff, $day, $now, $policy, $id );
+				}
+
+				$windows = $this->store->windows( $db, $staff, $day );
+				$slots   = Calendar::availability( $day, $policy['zone'], $windows, (int) $booking['duration_minutes'], $now, (int) $policy['notice_minutes'], (int) $policy['horizon_days'] );
+				return array(
+					'date'  => $day,
+					'zone'  => $policy['zone'],
+					'slots' => $this->unoccupied( $db, $staff, $slots, $id ),
+				);
+			}
+		);
+	}
+
 	/** Return non-identifying integrity counts for trusted operational callers. */
 	public function integrityCounts(): array {
 		return $this->transactions->read(
@@ -217,9 +252,7 @@ final class BookingEngine {
 				$timestamp = $now->format( 'Y-m-d H:i:s' );
 				$booking   = $this->store->booking( $db, $id, $expected );
 				$status    = (int) $booking['status'];
-				if ( ! in_array( $status, array( BookingStore::PENDING, BookingStore::CONFIRMED ), true ) || $booking['start_utc'] <= $timestamp ) {
-					throw new BookingFailure( 'policy_conflict' );
-				}
+				$this->requireMovable( $booking, $status, $timestamp );
 				if ( $staff === $booking['staff_id'] && $start->format( 'Y-m-d H:i:s' ) === $booking['start_utc'] ) {
 					return array(
 						'id'      => $id,
@@ -291,6 +324,12 @@ final class BookingEngine {
 		);
 	}
 
+	private function requireMovable( array $booking, int $status, string $now ): void {
+		if ( ! in_array( $status, array( BookingStore::PENDING, BookingStore::CONFIRMED ), true ) || $booking['start_utc'] <= $now ) {
+			throw new BookingFailure( 'policy_conflict' );
+		}
+	}
+
 	private function interval( Connection $db, string $staff, \DateTimeImmutable $start, int $duration, #[\SensitiveParameter] array $policy, \DateTimeImmutable $now ): array {
 		$iso = $start->format( 'Y-m-d\TH:i:s\Z' );
 		$day = $start->setTimezone( Calendar::zone( $policy['zone'] ) )->format( 'Y-m-d' );
@@ -308,13 +347,18 @@ final class BookingEngine {
 		throw new BookingFailure( 'slot_unavailable' );
 	}
 
-	private function unoccupied( Connection $db, string $staff, array $slots ): array {
+	private function unoccupied( Connection $db, string $staff, array $slots, ?string $exclude = null ): array {
 		if ( ! $slots ) {
 			return array();
 		}
+		$values = array( $staff, $this->sqlDate( $slots[0]['start_utc'] ), $this->sqlDate( $slots[ count( $slots ) - 1 ]['end_utc'] ) );
+		if ( null !== $exclude ) {
+			$values[] = $exclude;
+		}
 		$busy     = $db->select(
-			'SELECT slot_start_utc FROM ' . $this->store->table( 'booking_slots' ) . ' WHERE staff_id = CAST(? AS UNSIGNED) AND slot_start_utc >= ? AND slot_start_utc < ?',
-			array( $staff, $this->sqlDate( $slots[0]['start_utc'] ), $this->sqlDate( $slots[ count( $slots ) - 1 ]['end_utc'] ) )
+			'SELECT slot_start_utc FROM ' . $this->store->table( 'booking_slots' ) . ' WHERE staff_id = CAST(? AS UNSIGNED) AND slot_start_utc >= ? AND slot_start_utc < ?' .
+			( null === $exclude ? '' : ' AND booking_id <> CAST(? AS UNSIGNED)' ),
+			$values
 		);
 		$occupied = array_fill_keys( array_column( $busy, 'slot_start_utc' ), true );
 		return array_values(

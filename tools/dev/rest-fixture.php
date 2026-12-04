@@ -250,6 +250,11 @@ function installFixture(string $site, string $prefix): array {
 
 	$installation = wp_install('AppointBridge REST Fixture', 'ab_admin', 'admin@example.test', false, '', bin2hex(random_bytes(24)));
 	wp_installing(false);
+	$privacyId = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Fixture Privacy Notice', 'post_content' => 'Synthetic booking fixture data is used only for integration verification.'], true);
+	if (is_wp_error($privacyId) || !$privacyId) {
+		throw new RuntimeException('Could not configure the synthetic privacy notice.');
+	}
+	update_option('wp_page_for_privacy_policy', $privacyId);
 	$activation = activate_plugin('appointbridge/appointbridge.php');
 	if (is_wp_error($activation) || !is_plugin_active('appointbridge/appointbridge.php')) {
 		throw new RuntimeException('Could not activate AppointBridge in the fixture.');

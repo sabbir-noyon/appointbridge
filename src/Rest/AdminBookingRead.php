@@ -55,6 +55,15 @@ final class AdminBookingRead {
 			$where[]  = 'b.status = ?';
 			$values[] = $status;
 		}
+		if ( array_key_exists( 'pending', $query ) ) {
+			$where[] = match ( $query['pending'] ) {
+				'stale'   => 'b.created_utc <= UTC_TIMESTAMP() - INTERVAL 24 HOUR',
+				'overdue' => 'b.start_utc <= UTC_TIMESTAMP()',
+				default   => throw new HttpFailure( 'invalid_input' ),
+			};
+			$where[]  = 'b.status = ?';
+			$values[] = BookingStore::PENDING;
+		}
 		if ( array_key_exists( 'reference', $query ) ) {
 			$reference = $query['reference'];
 			if ( ! is_string( $reference ) || 1 !== preg_match( '/\A[0-9a-f]{32}\z/iD', $reference ) ) {

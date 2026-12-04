@@ -24,6 +24,8 @@ final class BookingAdminRoutes {
 		Route::register( '/admin/bookings', 'POST', Capabilities::MANAGE_BOOKINGS, self::create( ... ) );
 		Route::register( $booking, 'GET', Capabilities::MANAGE_BOOKINGS, self::booking( ... ) );
 		Route::register( $booking . '/transition', 'POST', Capabilities::MANAGE_BOOKINGS, self::transition( ... ) );
+		Route::register( '/admin/bookings/context', 'GET', Capabilities::MANAGE_BOOKINGS, self::context( ... ) );
+		Route::register( $booking . '/availability', 'GET', Capabilities::MANAGE_BOOKINGS, self::availability( ... ) );
 		Route::register( $booking . '/reschedule', 'POST', Capabilities::MANAGE_BOOKINGS, self::reschedule( ... ) );
 
 		Route::register( '/admin/customers', 'GET', Capabilities::VIEW_CUSTOMERS, self::customers( ... ) );
@@ -34,7 +36,7 @@ final class BookingAdminRoutes {
 	}
 
 	private static function bookings( Request $request ): array {
-		$query = $request->query( array( 'cursor', 'per_page', 'status', 'service_id', 'staff_id', 'from', 'to', 'reference' ) );
+		$query = $request->query( array( 'cursor', 'per_page', 'status', 'service_id', 'staff_id', 'from', 'to', 'reference', 'pending' ) );
 		return Services::read( static fn ( Connection $db, TableNames $tables ): array => ( new AdminBookingRead( $db, $tables ) )->bookings( $query ) );
 	}
 
@@ -66,6 +68,23 @@ final class BookingAdminRoutes {
 		}
 		$actor = Request::id( (string) get_current_user_id() );
 		return Services::booking( static fn ( BookingEngine $engine ): array => $engine->transition( $id, $version, $body['status'], $actor, $reason ) );
+	}
+
+	private static function context( Request $request ): array {
+		$request->query();
+		return Services::read( BookingContext::projection( ... ) ) + array( 'privacy_url' => BookingContext::privacyUrl() );
+	}
+
+	private static function availability( Request $request ): array {
+		$id         = Request::id( $request->path( 'id' ) );
+		$query      = $request->query( array( 'staff_id', 'date', 'expected_version' ) );
+		$staff      = Request::id( $query['staff_id'] ?? null );
+		$rawVersion = $query['expected_version'] ?? '';
+		if ( 1 !== preg_match( '/\A[1-9][0-9]{0,9}\z/D', $rawVersion ) || ! isset( $query['date'] ) ) {
+			throw new HttpFailure( 'invalid_input' );
+		}
+		$expected = AdminBookingRead::version( (int) $rawVersion );
+		return Services::booking( static fn ( BookingEngine $engine ): array => $engine->rescheduleAvailability( $id, $expected, $staff, $query['date'] ) );
 	}
 
 	private static function reschedule( Request $request ): array {

@@ -91,7 +91,7 @@ final class Route {
 		} catch ( HttpFailure $failure ) {
 			$public = in_array(
 				strtolower( rtrim( $request->get_route(), '/' ) ),
-				array( '/appointbridge/v1/services', '/appointbridge/v1/staff', '/appointbridge/v1/availability', '/appointbridge/v1/bookings' ),
+				array( '/appointbridge/v1/services', '/appointbridge/v1/staff', '/appointbridge/v1/availability', '/appointbridge/v1/booking-context', '/appointbridge/v1/bookings' ),
 				true
 			);
 			return self::failure( $failure, $public );
@@ -182,6 +182,7 @@ final class Route {
 			'stale_version' => array( 409, __( 'The record changed. Refresh it and try again.', 'appointbridge' ) ),
 			'idempotency_mismatch' => array( 409, __( 'This booking key already belongs to a different request.', 'appointbridge' ) ),
 			'replay_unavailable' => array( 409, __( 'This booking key is no longer available.', 'appointbridge' ) ),
+			'notice_unavailable' => array( 503, __( 'Online booking is unavailable until a privacy notice is published.', 'appointbridge' ) ),
 			'policy_conflict' => array( 409, __( 'This action conflicts with the current booking rules or reservations.', 'appointbridge' ) ),
 			'rate_limited' => array( 429, __( 'Too many requests. Try again later.', 'appointbridge' ) ),
 			'maintenance' => array( 503, __( 'Booking is temporarily unavailable for maintenance.', 'appointbridge' ) ),
