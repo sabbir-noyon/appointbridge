@@ -263,6 +263,8 @@ class BookingWizard {
         const service = this.service?.id;
         const staff = this.staff?.id;
         if (!current || !service || !staff) return;
+        const previousStart = this.slot?.start_utc;
+        this.slot = null;
         this.slots = [];
         const selectedDate = this.day;
         const getSlots = (date: string, signal: AbortSignal) =>
@@ -287,7 +289,9 @@ class BookingWizard {
                 }
                 if (noticeChanged) this.notice = t('The privacy notice changed. Review and acknowledge the current notice before submitting.');
                 this.slots = available.slots;
-                this.slot = this.slots.find((candidate) => candidate.start_utc === this.slot?.start_utc) ?? null;
+                if (current.zone === context.zone) {
+                    this.slot = this.slots.find((candidate) => candidate.start_utc === previousStart) ?? null;
+                }
                 this.announce(this.slots.length ? t('Available times loaded.') : t('There are no available times on this date.'));
             },
         );

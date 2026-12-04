@@ -102,6 +102,20 @@ async function fillContact(form, label, address) {
         await last.click();
         await shot(form, 'public-03-date-time');
         await go(form);
+        const availabilityURL = (url) => (url.searchParams.get('rest_route') ?? url.pathname).endsWith('/appointbridge/v1/availability');
+        await page.route(availabilityURL, (route) => route.fulfill({
+            status: 503,
+            json: { code: 'appointbridge_maintenance', message: 'Availability is temporarily unavailable.' },
+        }), { times: 1 });
+        await form.getByRole('button', { name: 'Back', exact: true }).click();
+        await form.locator('.ab-public-main').getByText('Booking is temporarily unavailable for maintenance.', { exact: true }).waitFor();
+        assert.equal(await form.locator('.ab-public-time').count(), 0);
+        assert.equal(await form.getByRole('button', { name: 'Continue', exact: true }).isDisabled(), true);
+        await form.getByRole('button', { name: 'Try again', exact: true }).click();
+        await form.locator('.ab-public-time[aria-pressed="true"]').waitFor();
+        assert.equal(await form.getByRole('button', { name: 'Continue', exact: true }).isEnabled(), true);
+        await go(form);
+        report.failedRefresh = 'controlled availability failure invalidates the old choice until a successful recheck';
         await form.getByRole('button',{name:'Continue to review'}).click();
         assert.equal(await form.locator('.ab-public-field-error').count(),3);
         assert.equal(await form.evaluate(el => el.ownerDocument.activeElement?.dataset.focus), 'contact-errors');
