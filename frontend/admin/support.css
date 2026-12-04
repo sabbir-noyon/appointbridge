@@ -1,0 +1,87 @@
+#appointbridge-admin .ab-support-stack {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+#appointbridge-admin .ab-support-toolbar {
+	display: flex;
+	align-items: end;
+	flex-wrap: wrap;
+	gap: 12px;
+	justify-content: space-between;
+	margin-block-end: 12px;
+}
+#appointbridge-admin .ab-support-toolbar > .ab-field { flex: 1 1 140px; }
+#appointbridge-admin .ab-support-toolbar > div { min-width: 0; }
+#appointbridge-admin .ab-support-toolbar > h2 { margin-block: 0; }
+#appointbridge-admin .ab-support-toolbar > div > p { margin-block-end: 0; }
+#appointbridge-admin .ab-support-fieldset {
+	display: grid;
+	gap: 8px;
+	border: 1px solid var(--ab-line);
+	border-radius: 8px;
+	padding: 12px;
+	margin: 0;
+	min-width: 0;
+}
+#appointbridge-admin .ab-support-fieldset > legend { padding-inline: 4px; font-weight: 650; }
+#appointbridge-admin .ab-support-fieldset > button { justify-self: start; }
+#appointbridge-admin .ab-support-fieldset > p { margin: 0; }
+#appointbridge-admin .ab-support-check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 34px;
+	max-width: max-content;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+#appointbridge-admin .ab-support-check > input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
+#appointbridge-admin .ab-support-table { overflow-x: auto; min-width: 0; }
+#appointbridge-admin .ab-support-table .ab-table tbody th { background: transparent; }
+#appointbridge-admin .ab-support-table .ab-table small { display: block; color: var(--ab-muted); }
+#appointbridge-admin .ab-support-stack .ab-alert[role="status"] {
+	color: var(--ab-text);
+	background: var(--ab-canvas);
+	border-color: var(--ab-line);
+}
+#appointbridge-admin .ab-record-state {
+	display: inline-block;
+	border-radius: 20px;
+	padding: 3px 8px;
+	border: 1px solid var(--ab-line);
+	font-size: 12px;
+	font-weight: 650;
+}
+#appointbridge-admin .ab-record-active { background: #ebfaf4; color: var(--ab-success); }
+#appointbridge-admin .ab-record-inactive { background: var(--ab-canvas); color: var(--ab-muted); }
+#appointbridge-admin .ab-support-window-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	gap: 12px;
+	align-items: start;
+}
+#appointbridge-admin .ab-support-window {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 8px;
+}
+#appointbridge-admin .ab-support-window > .ab-field { flex: 1 1 70px; }
+#appointbridge-admin .ab-support-overrides { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+#appointbridge-admin .ab-support-overrides > li {
+	display: grid;
+	gap: 8px;
+	padding: 12px;
+	margin: 0;
+	border: 1px solid var(--ab-line);
+	border-radius: 8px;
+}
+#appointbridge-admin .ab-support-details {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+	gap: 12px;
+	margin: 0;
+}
+#appointbridge-admin .ab-support-details dt { font-weight: 650; }
+#appointbridge-admin .ab-support-details dd { margin: 0; overflow-wrap: anywhere; }
