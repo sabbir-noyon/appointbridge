@@ -307,7 +307,16 @@ class BookingWizard {
         heading.tabIndex = -1;
         heading.dataset.focus = 'heading';
         main.setAttribute('aria-labelledby', heading.id);
-        main.append(this.mobileProgress(), heading);
+        main.append(this.mobileProgress());
+        if (this.step === 5 && this.receipt) {
+            const receiptHeading = element('div', 'ab-public-receipt-heading');
+            const mark = element('span', 'ab-public-receipt-mark', '✓');
+            mark.setAttribute('aria-hidden', 'true');
+            receiptHeading.append(mark, heading);
+            main.append(receiptHeading);
+        } else {
+            main.append(heading);
+        }
         if (this.notice) main.append(element('p', 'ab-public-feedback ab-public-info', this.notice));
         if (this.issue) main.append(this.renderIssue(this.issue));
         if (!this.context) {
@@ -425,19 +434,23 @@ class BookingWizard {
             card.dataset.focus = `${kind}-${item.id}`;
             card.setAttribute('aria-pressed', String(chosen));
             const label = element('span', 'ab-public-card-heading');
-            label.append(element('strong', '', item.name));
+            const icon = element('span', `ab-public-card-icon is-${kind}`);
+            icon.setAttribute('aria-hidden', 'true');
+            const affordance = element('span', 'ab-public-card-affordance');
+            affordance.setAttribute('aria-hidden', 'true');
             if (chosen) {
-                const mark = element('span', 'ab-public-check', '✓');
-                mark.setAttribute('aria-hidden', 'true');
-                label.append(mark);
+                affordance.append(element('span', 'ab-public-check', '✓'), element('span', 'ab-public-card-status', t('Selected')));
+            } else {
+                affordance.append(element('span', 'ab-public-card-ring'));
             }
+            label.append(icon, element('strong', '', item.name), affordance);
             card.append(label);
             if (showService) {
                 const service = item;
                 if (service.description) card.append(element('span', 'ab-public-description', service.description));
                 const details = element('span', 'ab-public-card-meta');
-                details.append(element('span', '', duration(service.duration_minutes)));
-                if (service.display_price) details.append(element('span', '', service.display_price));
+                details.append(element('span', 'ab-public-meta-chip', duration(service.duration_minutes)));
+                if (service.display_price) details.append(element('span', 'ab-public-price', service.display_price));
                 card.append(details);
             }
             list.append(card);
@@ -450,7 +463,13 @@ class BookingWizard {
             content.append(more);
         }
         content.append(this.actions(() => this.navigate(this.step + 1), !selected || this.reader !== null));
-        if (kind === 'service') content.append(element('p', 'ab-public-help', t('If a previous request was interrupted and you did not receive a reference, contact the business before submitting another request.')));
+        if (kind === 'service') {
+            const note = element('div', 'ab-public-recovery-note');
+            const mark = element('span', 'ab-public-recovery-mark', 'i');
+            mark.setAttribute('aria-hidden', 'true');
+            note.append(mark, element('p', '', t('If a previous request was interrupted and you did not receive a reference, contact the business before submitting another request.')));
+            content.append(note);
+        }
         return content;
     }
 
@@ -458,7 +477,7 @@ class BookingWizard {
         const content = element('div', 'ab-public-content');
         const context = this.context;
         if (!context) return content;
-        const guidance = element('p', 'ab-public-help', t('Times are shown in %s.').replace('%s', context.zone));
+        const guidance = element('p', 'ab-public-help ab-public-zone-note', t('Times are shown in %s.').replace('%s', context.zone));
         if (context.notice_minutes > 0) {
             guidance.append(document.createTextNode(` ${t('Book at least %s minutes in advance.').replace('%s', formatNumber(context.notice_minutes))}`));
         }
@@ -489,7 +508,10 @@ class BookingWizard {
             },
         }));
         const availability = element('div', 'ab-public-availability');
-        availability.append(element('h3', 'ab-public-subheading', formatDate(this.day, { dateStyle: 'full', timeZone: 'UTC' })));
+        availability.append(
+            element('h3', 'ab-public-subheading', t('Available times')),
+            element('p', 'ab-public-availability-date', formatDate(this.day, { dateStyle: 'full', timeZone: 'UTC' })),
+        );
         if (this.reader) availability.append(element('p', 'ab-public-loading', t('Checking available times…')));
         if (!this.reader && !this.issue && !this.slots.length) {
             availability.append(element('p', 'ab-public-empty', t('No times are available on this date. Choose another date or staff member.')));
@@ -562,7 +584,7 @@ class BookingWizard {
         privacy.addEventListener('change', () => { this.acknowledgedVersion = privacy.checked ? (this.context?.privacy_notice_version ?? null) : null; });
         const acknowledgment = element('label', 'ab-public-checkbox');
         acknowledgment.append(privacy, element('span', '', t('I have read the privacy notice.')));
-        notice.append(link, acknowledgment);
+        notice.append(element('strong', '', t('Privacy and consent')), link, acknowledgment);
         this.addFieldError(notice, privacy, 'privacy');
         form.append(notice);
         const trap = element('input');
@@ -608,7 +630,14 @@ class BookingWizard {
         input.addEventListener('input', () => { this.contact[key] = input.value; });
         const title = element('label', '', label);
         title.htmlFor = input.id;
-        field.append(title, input);
+        const caption = element('div', 'ab-public-field-caption');
+        caption.append(title);
+        if (required) {
+            const mark = element('span', 'ab-public-required', '*');
+            mark.setAttribute('aria-hidden', 'true');
+            caption.append(mark);
+        }
+        field.append(caption, input);
         this.addFieldError(field, input, key);
         return field;
     }
@@ -642,20 +671,25 @@ class BookingWizard {
 
     private renderReview(): HTMLElement {
         const content = element('div', 'ab-public-content');
-        const summary = element('dl', 'ab-public-review');
-        this.detail(summary, t('Service'), this.service?.name ?? '');
-        this.detail(summary, t('Staff'), this.staff?.name ?? '');
-        this.detail(summary, t('Appointment'), this.appointmentTime());
-        if (this.context) this.detail(summary, t('Time zone'), this.context.zone);
-        if (this.service) this.detail(summary, t('Duration'), duration(this.service.duration_minutes));
-        if (this.service?.display_price) this.detail(summary, t('Informational price'), this.service.display_price);
-        if (!this.replacementBlocked) {
-            this.detail(summary, t('Name'), this.contact.name.trim());
-            this.detail(summary, t('Email'), this.contact.email.trim());
-            if (this.contact.phone.trim()) this.detail(summary, t('Phone'), this.contact.phone.trim());
-            this.detail(summary, t('Privacy notice'), t('Acknowledged'));
+        const appointment = element('dl', 'ab-public-review');
+        this.detail(appointment, t('Service'), this.service?.name ?? '');
+        this.detail(appointment, t('Staff'), this.staff?.name ?? '');
+        if (this.slot) {
+            this.detail(appointment, t('Date'), formatDate(this.day, { dateStyle: 'long', timeZone: 'UTC' }));
+            this.detail(appointment, t('Time'), `${slotTime(this.slot)} · ${offsetLabel(this.slot.offset_seconds)}`);
         }
-        content.append(summary);
+        if (this.context) this.detail(appointment, t('Time zone'), this.context.zone);
+        if (this.service) this.detail(appointment, t('Duration'), duration(this.service.duration_minutes));
+        if (this.service?.display_price) this.detail(appointment, t('Informational price'), this.service.display_price);
+        this.reviewGroup(content, t('Appointment details'), appointment);
+        if (!this.replacementBlocked) {
+            const contact = element('dl', 'ab-public-review');
+            this.detail(contact, t('Name'), this.contact.name.trim());
+            this.detail(contact, t('Email'), this.contact.email.trim());
+            if (this.contact.phone.trim()) this.detail(contact, t('Phone'), this.contact.phone.trim());
+            this.detail(contact, t('Privacy notice'), t('Acknowledged'));
+            this.reviewGroup(content, t('Contact details'), contact);
+        }
         if (this.submitting) content.append(element('p', 'ab-public-loading', t('Submitting your request…')));
         if (this.uncertain || this.replacementBlocked) return content;
         const actions = element('div', 'ab-public-actions');
@@ -755,6 +789,12 @@ class BookingWizard {
         this.render('retry');
     }
 
+    private reviewGroup(content: HTMLElement, title: string, details: HTMLElement): void {
+        const group = element('section', 'ab-public-review-group');
+        group.append(element('h3', 'ab-public-review-group-title', title), details);
+        content.append(group);
+    }
+
     private detail(summary: HTMLElement, label: string, value: string): void {
         const row = element('div', 'ab-public-detail');
         row.append(element('dt', '', label), element('dd', '', value));
@@ -778,14 +818,16 @@ class BookingWizard {
         reference.append(element('dt', '', t('Booking reference')), identifier);
         details.append(reference);
         this.detail(details, t('Received'), formatDate(this.receipt.received_at, { dateStyle: 'medium', timeStyle: 'short', timeZone: this.context?.zone ?? 'UTC' }));
-        const copy = button(t('Copy reference'), () => void this.copyReference());
-        copy.dataset.focus = 'copy-reference';
         content.append(
             badge,
             element('p', '', t('Keep your reference. The business still needs to confirm your appointment.')),
-            details,
-            copy,
         );
+        this.reviewGroup(content, t('Receipt details'), details);
+        const copy = button(t('Copy reference'), () => void this.copyReference());
+        copy.dataset.focus = 'copy-reference';
+        const actions = element('div', 'ab-public-actions');
+        actions.append(copy);
+        content.append(actions);
         return content;
     }
 
