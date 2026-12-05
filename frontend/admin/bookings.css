@@ -307,13 +307,6 @@
     white-space: normal;
 }
 
-#appointbridge-admin .ab-booking-slot-grid button[aria-pressed="true"] {
-    color: #1e3d92;
-    border-color: #3659d0;
-    background: #eef2ff;
-    box-shadow: inset 0 0 0 1px #3659d0;
-}
-
 #appointbridge-admin .ab-booking-check {
     display: flex;
     align-items: baseline;

@@ -152,7 +152,7 @@ export function BookingDetail({ api, id, context, showContact, onChanged, onBusy
                     </select>
                 </label>}
                 <div className="ab-actions ab-booking-actions">
-                    <button type="submit" className="ab-button" disabled={busy}>{busy ? t('Saving…') : actionLabel(action)}</button>
+                    <button type="submit" className={`ab-button${action === 'cancelled' ? ' ab-danger' : action === 'no_show' ? ' ab-warning-action' : ''}`} disabled={busy} aria-busy={busy || undefined}>{busy ? t('Saving…') : actionLabel(action)}</button>
                     <button type="button" className="ab-button ab-secondary" disabled={busy} onClick={() => setAction(undefined)}>{t('Back')}</button>
                 </div>
             </form>}
