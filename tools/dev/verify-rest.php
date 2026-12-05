@@ -450,6 +450,15 @@ try {
 	}
 	restVerifyLostCommit($http, $db, $tables, $endpoint, $prefix, array_replace($payload, ['start_utc' => $day . 'T15:00:00Z']));
 	restVerifyBookingRace($db, $tables, $base, $prefix, $endpoint, array_replace($payload, ['start_utc' => $day . 'T16:00:00Z']));
+	$api(409, 'PATCH', '/admin/settings', ['zone' => 'America/New_York']);
+	restVerify($api(200, 'GET', '/admin/settings')['zone'] === 'UTC', 'Protected zone changed while future bookings existed.');
+	$api(200, 'PATCH', '/admin/settings', ['privacy_notice_version' => 2]);
+	restVerify($api(200, 'GET', '/booking-context', null, null)['privacy_notice_version'] === 2, 'Current notice version was not published.');
+	$beforeRejection = restBookingCounts($db, $tables);
+	$http->request(409, 'POST', '/bookings', array_replace($payload, ['start_utc' => $day . 'T14:00:00Z']), extraHeaders: ['Idempotency-Key: ' . restKey()], code: 'appointbridge_policy_conflict');
+	restVerify($receipt === $http->request(200, 'POST', '/bookings', $payload, extraHeaders: $intent), 'A notice update changed the committed receipt.');
+	restVerify($beforeRejection === restBookingCounts($db, $tables), 'Stale intake or replay changed the reservation row set.');
+	echo "PASS protected time zone, stale privacy version rejection, and receipt replay across a notice update.\n";
 } finally {
 	$db->close();
 }
