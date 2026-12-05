@@ -118,6 +118,7 @@ export function calendar(options: CalendarOptions): HTMLElement {
         item.tabIndex = !item.disabled && date === options.focusedDay ? 0 : -1;
         item.setAttribute('aria-label', formatDate(date, { dateStyle: 'full', timeZone: 'UTC' }));
         item.setAttribute('aria-pressed', String(date === selectedDay));
+        if (date === earliest) item.setAttribute('aria-current', 'date');
         item.addEventListener('keydown', (event) => {
             const movement: Record<string, number> = {
                 ArrowRight: options.isRtl ? -1 : 1,
