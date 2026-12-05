@@ -35,11 +35,20 @@ try {
   await page.getByRole('region', { name: 'Appointments table' }).waitFor();
   assert.ok(sawCursor);
   await page.getByRole('combobox', { name: /Pending requests/ }).selectOption('overdue');
+  const overdueResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.searchParams.get('rest_route') === '/appointbridge/v1/admin/bookings' && url.searchParams.get('pending') === 'overdue';
+  });
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await page.getByText('No appointments match these filters.').waitFor();
+  const overdue = await overdueResponse;
+  assert.equal(overdue.status(), 200);
+  const { items } = await overdue.json();
+  assert.ok(items.every((item) => item.status === 'pending'));
+  if (items.length) await page.getByRole('region', { name: 'Appointments table' }).getByText('Overdue', { exact: true }).first().waitFor();
+  else await page.getByText('No appointments match these filters.').waitFor();
   assert.ok(sawOverdue);
   if (process.env.AB_REVIEW_SCREENSHOTS) {
-    await page.screenshot({ path: join(process.env.AB_REVIEW_SCREENSHOTS, 'admin-overdue-empty.png'), fullPage: true });
+    await page.screenshot({ path: join(process.env.AB_REVIEW_SCREENSHOTS, items.length ? 'admin-overdue.png' : 'admin-overdue-empty.png'), fullPage: true });
   }
   await page.unrouteAll({ behavior: 'wait' });
   await page.getByRole('navigation', { name: 'AppointBridge navigation' }).getByRole('link', { name: 'Overview' }).click();
