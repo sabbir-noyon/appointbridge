@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace SabbirTechLabs\AppointBridge\Infrastructure\Database;
 
 final class SchemaDefinition {
-	public const VERSION   = 1;
+	public const VERSION   = 2;
 	public const OWNER     = 'sabbirtechlabs/appointbridge';
 	public const COLLATION = 'utf8mb4_unicode_ci';
 
@@ -180,6 +180,7 @@ final class SchemaDefinition {
 					'customer_id'         => 'customer_id,id',
 					'contact_email_id'    => 'contact_email_key,id',
 					'terminal_id'         => 'terminal_utc,id',
+					'retention_due'       => 'erased_utc,terminal_utc,id',
 				)
 			),
 			'booking_slots'       => self::table(
@@ -250,6 +251,20 @@ final class SchemaDefinition {
 					'UQ_booking_version_event' => 'booking_id,booking_version,event_code',
 					'outbox_due'               => 'state,next_attempt_utc,id',
 					'outbox_leases'            => 'state,lease_expires_utc,id',
+				)
+			),
+			'outbox_resolutions'  => self::table(
+				array(
+					'id'          => $pk,
+					'outbox_id'   => $id,
+					'revision'    => $int,
+					'actor_id'    => $id,
+					'outcome'     => $tiny,
+					'created_utc' => $utc,
+				),
+				array(
+					'PRIMARY'       => 'id',
+					'outbox_action' => 'outbox_id,id',
 				)
 			),
 			'rate_counters'       => self::table(

@@ -20,12 +20,17 @@ final class Schema {
 			function (): void {
 				$definitions = SchemaDefinition::tables();
 				$this->ensureGate( $definitions );
-				$this->changeGate( true );
-				$step = 0;
+				$previous = $this->changeGate( true );
+				$step     = 0;
 
 				foreach ( $definitions as $suffix => $definition ) {
 					if ( ! $this->metadata( $suffix ) ) {
 						$this->create( $suffix, $definition );
+					} elseif ( 'bookings' === $suffix && $previous < 2 && ! $this->hasRetentionIndex() ) {
+						$this->verify( $suffix, self::legacyBookings( $definition ) );
+						$this->connection->execute(
+							'ALTER TABLE ' . $this->tables->sql( 'bookings' ) . ' ADD KEY retention_due (erased_utc, terminal_utc, id)'
+						);
 					}
 					$this->verify( $suffix, $definition );
 					$this->connection->execute(
@@ -34,6 +39,9 @@ final class Schema {
 					);
 				}
 
+				if ( $previous < 2 ) {
+					$this->suppressLegacyQueue();
+				}
 				$this->seedGuard();
 				$this->changeGate( false );
 			}
@@ -49,15 +57,21 @@ final class Schema {
 				}
 
 				$definitions = SchemaDefinition::tables();
+				$version     = (int) ( $this->connection->select(
+					'SELECT schema_version FROM ' . $this->tables->sql( 'schema_gate' ) . ' WHERE id = 1'
+				)[0]['schema_version'] ?? 0 );
 				$owned       = array();
 				foreach ( array_reverse( $definitions, true ) as $suffix => $definition ) {
 					if ( $this->metadata( $suffix ) ) {
+						if ( 'bookings' === $suffix && $version < 2 && ! $this->hasRetentionIndex() ) {
+							$definition = self::legacyBookings( $definition );
+						}
 						$this->verify( $suffix, $definition );
 						$owned[] = $suffix;
 					}
 				}
 
-				$this->changeGate( true );
+				$this->changeGate( true, in_array( 'notification_outbox', $owned, true ) );
 				foreach ( $owned as $suffix ) {
 					$this->connection->execute( 'DROP TABLE ' . $this->tables->sql( $suffix ) );
 				}
@@ -109,7 +123,7 @@ final class Schema {
 		}
 	}
 
-	private function changeGate( bool $maintenance ): void {
+	private function changeGate( bool $maintenance, bool $protectTransport = false ): int {
 		$table = $this->tables->sql( 'schema_gate' );
 		$this->connection->begin();
 
@@ -126,6 +140,11 @@ final class Schema {
 			}
 
 			if ( $maintenance ) {
+				if ( $protectTransport && $this->connection->select(
+					'SELECT id FROM ' . $this->tables->sql( 'notification_outbox' ) . ' WHERE state IN (3, 7) LIMIT 1'
+				) ) {
+					throw new \RuntimeException( 'Resolve in-flight or ambiguous notifications before purging AppointBridge data.' );
+				}
 				$this->connection->execute(
 					'UPDATE ' . $table . ' SET maintenance = 1, target_version = ? WHERE id = 1',
 					array( SchemaDefinition::VERSION )
@@ -137,6 +156,7 @@ final class Schema {
 				);
 			}
 			$this->connection->commit();
+			return (int) $gate['schema_version'];
 		} catch ( \Throwable $failure ) {
 			try {
 				$this->connection->rollback();
@@ -145,6 +165,34 @@ final class Schema {
 			}
 			throw $failure;
 		}
+	}
+
+	private function hasRetentionIndex(): bool {
+		return (bool) $this->connection->select(
+			'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1',
+			array( $this->tables->raw( 'bookings' ), 'retention_due' )
+		);
+	}
+
+	private static function legacyBookings( array $definition ): array {
+		unset( $definition['keys']['retention_due'] );
+		return $definition;
+	}
+
+	private function suppressLegacyQueue(): void {
+		$table = $this->tables->sql( 'notification_outbox' );
+		for ( $batch = 0; $batch < 10; ++$batch ) {
+			$changed = $this->connection->execute(
+				'UPDATE ' . $table . ' SET state = 4, revision = revision + 1, next_attempt_utc = NULL,' .
+				' lease_token = NULL, lease_expires_utc = NULL, resolved_utc = UTC_TIMESTAMP(), updated_utc = UTC_TIMESTAMP()' .
+				' WHERE state IN (1, 2) ORDER BY id LIMIT 500'
+			);
+			if ( $changed < 500 ) {
+				return;
+			}
+		}
+		// Leave admission closed. The next authorized upgrade pass resumes from remaining rows.
+		throw new \RuntimeException( 'AppointBridge has more historical notification rows to migrate.' );
 	}
 
 	private function seedGuard(): void {

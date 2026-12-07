@@ -26,6 +26,7 @@ final class TableNames {
 		'booking_requests',
 		'booking_events',
 		'notification_outbox',
+		'outbox_resolutions',
 		'rate_counters',
 	);
 
