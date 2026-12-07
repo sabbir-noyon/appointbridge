@@ -280,6 +280,53 @@ final class BookingEngine {
 		);
 	}
 
+	/** Correct this booking's delivery snapshot without changing the customer grouping or queuing mail. */
+	public function correctContact(
+		string $id,
+		int $expected,
+		#[\SensitiveParameter] mixed $name,
+		#[\SensitiveParameter] mixed $email,
+		#[\SensitiveParameter] mixed $phone,
+		string $actorId
+	): array {
+		$id      = BookingInput::id( $id );
+		$actor   = BookingInput::id( $actorId );
+		$contact = BookingInput::contact( $name, $email, $phone );
+		$this->requireVersion( $expected );
+
+		return $this->transactions->write(
+			function ( Connection $db ) use ( $id, $expected, $contact, $actor ): array {
+				$now     = $this->now()->format( 'Y-m-d H:i:s' );
+				$booking = $this->store->booking( $db, $id, $expected );
+				$status  = (int) $booking['status'];
+				if ( ! in_array( $status, array( BookingStore::PENDING, BookingStore::CONFIRMED ), true ) ) {
+					throw new BookingFailure( 'policy_conflict' );
+				}
+				$unsafe = $db->select(
+					'SELECT id FROM ' . $this->store->table( 'notification_outbox' ) .
+					' WHERE booking_id = CAST(? AS UNSIGNED) AND state IN (3, 7) LIMIT 1',
+					array( $id )
+				);
+				if ( $unsafe ) {
+					throw new BookingFailure( 'notification_in_progress' );
+				}
+
+				$revision = (int) $booking['contact_revision'] + 1;
+				$db->execute(
+					'UPDATE ' . $this->store->table( 'bookings' ) .
+					' SET contact_name = ?, contact_email = ?, contact_email_key = ?, contact_phone = ?, contact_revision = ?, version = ?, updated_utc = ?' .
+					' WHERE id = CAST(? AS UNSIGNED)',
+					array( $contact['name'], $contact['email'], $contact['email_key'], $contact['phone'], $revision, $expected + 1, $now, $id )
+				);
+				$this->store->record( $db, $id, $expected + 1, BookingStore::CONTACT_CHANGED, $actor, $status, $status, null, $revision, 0, $now );
+				return array(
+					'id'      => $id,
+					'version' => $expected + 1,
+				);
+			}
+		);
+	}
+
 	private function createBooking( Connection $db, #[\SensitiveParameter] array $payload, ?string $actor, #[\SensitiveParameter] array $policy, \DateTimeImmutable $now ): array {
 		$assignment = $this->store->assignment( $db, $payload['service_id'], $payload['staff_id'] );
 		$duration   = (int) $assignment['duration_minutes'];

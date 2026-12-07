@@ -20,22 +20,28 @@ final class BookingInput {
 			throw new BookingFailure( 'invalid_input' );
 		}
 
-		$name  = self::text( $input['name'] ?? null, 120 );
-		$email = self::text( $input['email'] ?? null, 254 );
-		$phone = self::text( $input['phone'] ?? '', 32 );
+		return array(
+			'service_id' => self::id( $input['service_id'] ?? null ),
+			'staff_id'   => self::id( $input['staff_id'] ?? null ),
+			'start_utc'  => self::instant( $input['start_utc'] ?? null )->format( 'Y-m-d\TH:i:s\Z' ),
+		) + self::contact( $input['name'] ?? null, $input['email'] ?? null, $input['phone'] ?? null ) + array(
+			'privacy_notice_version' => $input['privacy_notice_version'],
+		);
+	}
+
+	/** @return array{name: string, email: string, email_key: string, phone: ?string} */
+	public static function contact( #[\SensitiveParameter] mixed $name, #[\SensitiveParameter] mixed $email, #[\SensitiveParameter] mixed $phone ): array {
+		$name  = self::text( $name, 120 );
+		$email = self::text( $email, 254 );
+		$phone = self::text( $phone ?? '', 32 );
 		if ( '' === $name || 1 !== preg_match( '/\A[\x21-\x7e]+\z/D', $email ) || ! filter_var( $email, FILTER_VALIDATE_EMAIL ) ) {
 			throw new BookingFailure( 'invalid_input' );
 		}
-
 		return array(
-			'service_id'             => self::id( $input['service_id'] ?? null ),
-			'staff_id'               => self::id( $input['staff_id'] ?? null ),
-			'start_utc'              => self::instant( $input['start_utc'] ?? null )->format( 'Y-m-d\TH:i:s\Z' ),
-			'name'                   => $name,
-			'email'                  => $email,
-			'email_key'              => strtolower( $email ),
-			'phone'                  => '' === $phone ? null : $phone,
-			'privacy_notice_version' => $input['privacy_notice_version'],
+			'name'      => $name,
+			'email'     => $email,
+			'email_key' => strtolower( $email ),
+			'phone'     => '' === $phone ? null : $phone,
 		);
 	}
 

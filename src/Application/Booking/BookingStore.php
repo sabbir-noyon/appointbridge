@@ -27,6 +27,7 @@ final class BookingStore {
 	public const COMPLETED_EVENT = 4;
 	public const NO_SHOW_EVENT   = 5;
 	public const RESCHEDULED     = 6;
+	public const CONTACT_CHANGED = 7;
 
 	public function __construct( private readonly TableNames $tables ) {}
 
