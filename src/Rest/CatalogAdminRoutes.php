@@ -72,8 +72,8 @@ final class CatalogAdminRoutes {
 				$fields  = 'services' === $kind ? ', description, display_price, duration_minutes' : '';
 				$params  = null === $active ? array( $cursor, $limit + 1 ) : array( $cursor, (int) $active, $limit + 1 );
 				$rows    = $db->select(
-					'SELECT CAST(id AS CHAR) AS id, name, active' . $fields . ' FROM ' . $tables->sql( $kind ) .
-					' WHERE id > CAST(? AS UNSIGNED)' . ( null === $active ? '' : ' AND active = ?' ) . ' ORDER BY id LIMIT ?',
+					'SELECT CAST(c.id AS CHAR) AS id, name, active' . $fields . ' FROM ' . $tables->sql( $kind ) . ' c' .
+					' WHERE c.id > CAST(? AS UNSIGNED)' . ( null === $active ? '' : ' AND active = ?' ) . ' ORDER BY c.id LIMIT ?',
 					$params
 				);
 				$hasMore = count( $rows ) > $limit;

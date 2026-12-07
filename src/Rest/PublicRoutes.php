@@ -35,8 +35,8 @@ final class PublicRoutes {
 		list( $cursor, $limit ) = Request::page( $request->query( array( 'cursor', 'per_page' ) ) );
 		$rows                   = self::catalog(
 			static fn ( Connection $db, TableNames $tables ): array => $db->select(
-				'SELECT CAST(id AS CHAR) AS id, name, description, duration_minutes, display_price FROM ' . $tables->sql( 'services' ) .
-				' WHERE active = 1 AND id > CAST(? AS UNSIGNED) ORDER BY id LIMIT ?',
+				'SELECT CAST(s.id AS CHAR) AS id, name, description, duration_minutes, display_price FROM ' . $tables->sql( 'services' ) . ' s' .
+				' WHERE active = 1 AND s.id > CAST(? AS UNSIGNED) ORDER BY s.id LIMIT ?',
 				array( $cursor, $limit + 1 )
 			)
 		);

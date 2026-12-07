@@ -25,8 +25,8 @@ final class ServiceRepository {
 
 		return $this->transactions->read(
 			fn ( Connection $connection ): array => $connection->select(
-				'SELECT CAST(id AS CHAR) AS id, name, description, duration_minutes, display_price FROM ' .
-				$this->tables->sql( 'services' ) . ' WHERE active = 1 AND id > CAST(? AS UNSIGNED) ORDER BY id LIMIT ?',
+				'SELECT CAST(s.id AS CHAR) AS id, name, description, duration_minutes, display_price FROM ' .
+				$this->tables->sql( 'services' ) . ' s WHERE active = 1 AND s.id > CAST(? AS UNSIGNED) ORDER BY s.id LIMIT ?',
 				array( $afterId, $limit )
 			)
 		);
