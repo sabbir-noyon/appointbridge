@@ -148,6 +148,7 @@ export default function Bookings({ api, capabilities, bookingId }: Props) {
         <Drawer open={Boolean(selected)} title={t('Booking details')} onClose={() => { if (!detailBusy) setSelected(undefined); }}>
             {context.error && <ReadError error={context.error} retry={context.refresh} />}
             {selected && <BookingDetail key={selected} api={api} id={selected} context={context.data} showContact={capabilities.customers}
+                canEditContact={capabilities.customers && capabilities.editCustomers}
                 onChanged={() => { bookings.refresh(); context.refresh(); }} onBusy={setDetailBusy} />}
         </Drawer>
         <CreateBooking api={api} open={creating} onClose={() => setCreating(false)} onCreated={bookings.refresh} />

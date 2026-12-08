@@ -35,6 +35,7 @@ function eventLabel(event: string): string {
         case 'completed': return t('Booking completed');
         case 'no_show': return t('Marked no-show');
         case 'rescheduled': return t('Booking rescheduled');
+        case 'contact_changed': return t('Booking contact corrected');
         default: return t('Booking event');
     }
 }
@@ -45,12 +46,13 @@ function actorLabel(actor: string): string {
     return t('System');
 }
 
-export function BookingDetail({ api, id, context, showContact, onChanged, onBusy }: {
-    api: Api; id: string; context?: Context; showContact: boolean; onChanged: () => void; onBusy: (busy: boolean) => void;
+export function BookingDetail({ api, id, context, showContact, canEditContact, onChanged, onBusy }: {
+    api: Api; id: string; context?: Context; showContact: boolean; canEditContact: boolean; onChanged: () => void; onBusy: (busy: boolean) => void;
 }) {
     const detail = useRead<Detail>(api, `/admin/bookings/${id}`);
     const [action, setAction] = useState<Action>();
     const [reason, setReason] = useState('');
+    const [editingContact, setEditingContact] = useState(false);
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
     const [previous, setPrevious] = useState<Detail>();
@@ -96,6 +98,32 @@ export function BookingDetail({ api, id, context, showContact, onChanged, onBusy
         }
     };
 
+    async function saveContact(fields: FormData) {
+        if (busy || !booking) return;
+        setBusy(true);
+        onBusy(true);
+        setFeedback(undefined);
+        try {
+            await api(`/admin/bookings/${id}/contact`, { method: 'PATCH', body: {
+                expected_version: booking.version,
+                name: String(fields.get('name') ?? ''),
+                email: String(fields.get('email') ?? ''),
+                phone: String(fields.get('phone') ?? '') || null,
+            } });
+            setPrevious(undefined);
+            setFeedback({ message: t('Booking contact saved.'), error: false });
+            setEditingContact(false);
+            detail.refresh();
+            onChanged();
+        } catch (failure) {
+            setEditingContact(false);
+            refreshAfterConflict(failure);
+        } finally {
+            setBusy(false);
+            onBusy(false);
+        }
+    }
+
     if (!booking) return <>
         {feedback && <p className="ab-alert" role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
         {detail.error ? <ReadError error={detail.error} retry={detail.refresh} /> : <p role="status">{t('Loading booking…')}</p>}
@@ -135,9 +163,25 @@ export function BookingDetail({ api, id, context, showContact, onChanged, onBusy
                 <div><dt>{t('Email')}</dt><dd>{booking.contact.email ?? '—'}</dd></div>
                 <div><dt>{t('Phone')}</dt><dd>{booking.contact.phone ?? '—'}</dd></div>
             </dl>
+            {canEditContact && active && startAhead && !action && (editingContact
+                ? <form className="ab-booking-action-form" onSubmit={(event) => {
+                    event.preventDefault();
+                    void saveContact(new FormData(event.currentTarget));
+                }}>
+                    <p>{t('This corrects the contact for this booking. It does not change the customer profile or send an email.')}</p>
+                    <label className="ab-field">{t('Name')}<input name="name" required autoFocus maxLength={120} defaultValue={booking.contact.name ?? ''} /></label>
+                    <label className="ab-field">{t('Email')}<input name="email" type="email" required maxLength={254} defaultValue={booking.contact.email ?? ''} /></label>
+                    <label className="ab-field">{t('Phone')}<input name="phone" type="tel" maxLength={32} defaultValue={booking.contact.phone ?? ''} /></label>
+                    <div className="ab-actions ab-booking-actions">
+                        <button className="ab-button" type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? t('Saving…') : t('Save booking contact')}</button>
+                        <button className="ab-button ab-secondary" type="button" disabled={busy} onClick={() => setEditingContact(false)}>{t('Back')}</button>
+                    </div>
+                </form>
+                : <button className="ab-button ab-secondary" type="button" disabled={busy}
+                    onClick={() => { setEditingContact(true); setFeedback(undefined); }}>{t('Correct booking contact')}</button>)}
         </section>}
 
-        {actions.length > 0 && <section className="ab-booking-detail-section">
+        {actions.length > 0 && !editingContact && <section className="ab-booking-detail-section">
             <h3>{t('Manage booking')}</h3>
             {!action && <div className="ab-actions ab-booking-actions">
                 {actions.map(target => <button key={target} className={`ab-button${target === 'confirmed' ? '' : ' ab-secondary'}`} type="button"

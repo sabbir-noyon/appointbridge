@@ -4,6 +4,7 @@ export type Capabilities = {
   customers: boolean;
   editCustomers: boolean;
   settings: boolean;
+  reconcileNotifications: boolean;
   purge: boolean;
 };
 

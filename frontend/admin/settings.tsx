@@ -3,6 +3,7 @@ import { t } from '../shared/api';
 import type { Api } from '../shared/api';
 import { AccessNotice, Feedback, reviewNeeded, useResource, useWrite } from './support';
 import type { AdminModuleProps } from './support';
+import { NotificationJobs } from './notification-jobs';
 
 type NumericPolicy =
 	'horizon_days' | 'notice_minutes' | 'retention_days' | 'privacy_notice_version'
@@ -76,13 +77,14 @@ function PreferenceActions({ state, label, changed, valid, review }: {
 
 export function Notifications({ api, capabilities }: AdminModuleProps) {
 	const resource = useSettings(api, capabilities.settings);
-	if (!capabilities.settings) {
+	if (!capabilities.settings && !capabilities.bookings) {
 		return <AccessNotice />;
 	}
 	return <div className="ab-support-stack">
 		<Feedback error={resource.error} retry={resource.refresh} />
 		{resource.pending && <p role="status">{t('Loading notification preferences…')}</p>}
 		{resource.data && <NotificationEditor api={api} initial={Number(resource.data.mail_template_mask)} refresh={resource.refresh} />}
+		{capabilities.bookings && <NotificationJobs api={api} canReconcile={capabilities.reconcileNotifications} />}
 	</div>;
 }
 
@@ -103,7 +105,7 @@ function NotificationEditor({ api, initial, refresh }: { api: Api; initial: numb
 	}
 	return <section className="ab-card" aria-label={t('Notification preferences')}>
 		<h2>{t('Booking notification preferences')}</h2>
-		<p>{t('Choose which booking events can queue a message. Email delivery setup is currently unavailable.')}</p>
+		<p>{t('Choose which booking events can queue a message. WordPress processes the queue in the background; low site traffic can delay notifications.')}</p>
 		<form className="ab-support-stack" onSubmit={(event) => {
 			event.preventDefault();
 			if (mask !== saved && !state.needsReview) {

@@ -23,7 +23,7 @@ const sections = [
 
 function Workspace({ config }: { config: Config }) {
   const { capabilities } = config;
-  const permitted = sections.filter((item) => capabilities[item.capability]);
+  const permitted = sections.filter((item) => capabilities[item.capability] || (item.id === 'notifications' && capabilities.bookings));
   const readLocation = (): Destination => {
     const [section, bookingId] = location.hash.slice(1).split('/');
     const matched = permitted.find((item) => item.id === section);
