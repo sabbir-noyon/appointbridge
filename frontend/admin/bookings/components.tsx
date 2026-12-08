@@ -46,18 +46,20 @@ export function CatalogSelect({ api, path, query, label, value, onChange, disabl
 }) {
     const [cursor, setCursor] = useState<string>();
     const [previous, setPrevious] = useState<CatalogItem[]>([]);
+    const select = useRef<HTMLSelectElement>(null);
     const page = useRead<Page<CatalogItem>>(api, path, { ...query, cursor, per_page: 50 });
     const rows = [...previous, ...(page.data?.items ?? [])];
     if (current && !rows.some(item => item.id === current.id)) rows.unshift(current);
 
     return <div className="ab-booking-picker-group">
         <label className="ab-field">{label}
-            <select required value={value} disabled={disabled || !path || (page.pending && !rows.length)} onChange={event => onChange(event.currentTarget.value)}>
+            <select ref={select} required value={value} disabled={disabled || !path || (page.pending && !rows.length)} onChange={event => onChange(event.currentTarget.value)}>
                 <option value="">{page.pending && !rows.length ? t('Loading…') : t('Select an option')}</option>
                 {rows.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
         </label>
-        {page.data?.next_cursor && <button type="button" className="ab-button ab-secondary" disabled={disabled} onClick={() => {
+        {page.data?.next_cursor && <button type="button" className="ab-button ab-secondary" disabled={disabled} onClick={event => {
+            if (event.detail === 0) select.current?.focus();
             setPrevious([...previous, ...(page.data?.items ?? [])]);
             setCursor(page.data?.next_cursor ?? undefined);
         }}>{t('Load more options')}</button>}

@@ -24,7 +24,7 @@ export function Customers({ api, capabilities }: AdminModuleProps) {
 		return <AccessNotice />;
 	}
 	return <div className="ab-support-stack">
-		<section className="ab-card" aria-label={t('Customer directory')}>
+		<section className="ab-card" aria-label={t('Customer directory')} data-pagination-region tabIndex={-1}>
 			<form className="ab-support-toolbar" onSubmit={(event) => {
 				event.preventDefault();
 				if (term.trim()) {
@@ -93,7 +93,7 @@ function CustomerProfile({ api, id, canEdit, close, onChanged }: {
 	const load = useCallback((signal: AbortSignal) => api<Profile>(path, { signal, query: { cursor: paging.cursor } }), [api, path, paging.cursor]);
 	const resource = useResource(load);
 	const profile = resource.data;
-	return <section className="ab-card ab-support-stack" aria-label={t('Customer profile')}>
+	return <section className="ab-card ab-support-stack" aria-label={t('Customer profile')} data-pagination-region tabIndex={-1}>
 		<div className="ab-support-toolbar"><h2>{profile?.name ?? t('Customer profile')}</h2>
 			<button type="button" className="ab-button ab-secondary" onClick={close}>{t('Close profile')}</button></div>
 		<Feedback error={resource.error} retry={resource.refresh} notice={notice} />

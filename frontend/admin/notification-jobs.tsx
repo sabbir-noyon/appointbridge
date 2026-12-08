@@ -73,7 +73,7 @@ export function NotificationJobs({ api, canReconcile }: { api: Api; canReconcile
 		});
 	}
 
-	return <section className="ab-card ab-support-stack" aria-labelledby="ab-notification-jobs">
+	return <section className="ab-card ab-support-stack" aria-labelledby="ab-notification-jobs" data-pagination-region tabIndex={-1}>
 		<h2 id="ab-notification-jobs">{t('Notification activity')}</h2>
 		<p>{t('Mail transport acceptance does not confirm inbox delivery.')}</p>
 		<div className="ab-actions">

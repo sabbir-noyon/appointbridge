@@ -86,9 +86,17 @@ export function Paging({ previous, next, pending = false }: { previous?: () => v
 	if (!previous && !next) {
 		return null;
 	}
+	function changePage(button: HTMLButtonElement, step: (() => void) | undefined, keyboard: boolean) {
+		if (keyboard) {
+			button.closest<HTMLElement>('[data-pagination-region]')?.focus();
+		}
+		step?.();
+	}
 	return <div className="ab-actions" aria-label={t('Pagination')}>
-		<button type="button" className="ab-button ab-secondary" disabled={!previous || pending} onClick={previous}>{t('Previous')}</button>
-		<button type="button" className="ab-button ab-secondary" disabled={!next || pending} onClick={next}>{t('Next')}</button>
+		<button type="button" className="ab-button ab-secondary" disabled={!previous || pending}
+			onClick={event => changePage(event.currentTarget, previous, event.detail === 0)}>{t('Previous')}</button>
+		<button type="button" className="ab-button ab-secondary" disabled={!next || pending}
+			onClick={event => changePage(event.currentTarget, next, event.detail === 0)}>{t('Next')}</button>
 	</div>;
 }
 

@@ -64,7 +64,7 @@ export function Services({ api, capabilities }: AdminModuleProps) {
 		return <AccessNotice />;
 	}
 	return <div className="ab-support-stack">
-		<section className="ab-card" aria-label={t('Service catalog')}>
+		<section className="ab-card" aria-label={t('Service catalog')} data-pagination-region tabIndex={-1}>
 			<div className="ab-support-toolbar">
 				<ActiveFilter value={filter} onChange={changeFilter} />
 				<button type="button" className="ab-button" onClick={() => { setNotice(''); setEditor('new'); }}>{t('Add service')}</button>
@@ -153,7 +153,7 @@ export function Staff({ api, capabilities, businessZone }: AdminModuleProps) {
 		return <AccessNotice />;
 	}
 	return <div className="ab-support-stack">
-		<section className="ab-card" aria-label={t('Staff directory')}>
+		<section className="ab-card" aria-label={t('Staff directory')} data-pagination-region tabIndex={-1}>
 			<div className="ab-support-toolbar">
 				<ActiveFilter value={filter} onChange={changeFilter} />
 				<button type="button" className="ab-button" onClick={() => { setNotice(''); setSchedule(undefined); setEditing('new'); }}>{t('Add staff member')}</button>
@@ -218,7 +218,7 @@ function StaffEditor({ api, record, close, refresh, onSaved }: {
 			<label className="ab-field">{t('Staff name')}<input autoFocus required maxLength={120} value={name}
 				onChange={(event) => setName(event.currentTarget.value)} /></label>
 			<label className="ab-support-check"><input type="checkbox" checked={active} onChange={(event) => setActive(event.currentTarget.checked)} />{t('Active staff member')}</label>
-			<fieldset className="ab-support-fieldset">
+			<fieldset className="ab-support-fieldset" data-pagination-region tabIndex={-1}>
 				<legend>{t('Assigned services')}</legend>
 				<Feedback error={resource.error} retry={resource.refresh} />
 				{resource.pending && <p role="status">{t('Loading services…')}</p>}
