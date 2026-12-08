@@ -162,7 +162,7 @@ final class BookingEngine {
 				$now     = $this->now();
 				$booking = $this->store->booking( $db, $id, $expected );
 				$status  = (int) $booking['status'];
-				$this->requireMovable( $booking, $status, $now->format( 'Y-m-d H:i:s' ) );
+				$this->requireUpcomingActive( $booking, $status, $now->format( 'Y-m-d H:i:s' ) );
 				$policy = $this->store->policy( $db );
 				$this->store->assignment( $db, $booking['service_id'], $staff );
 				if ( BookingStore::PENDING === $status ) {
@@ -252,7 +252,7 @@ final class BookingEngine {
 				$timestamp = $now->format( 'Y-m-d H:i:s' );
 				$booking   = $this->store->booking( $db, $id, $expected );
 				$status    = (int) $booking['status'];
-				$this->requireMovable( $booking, $status, $timestamp );
+				$this->requireUpcomingActive( $booking, $status, $timestamp );
 				if ( $staff === $booking['staff_id'] && $start->format( 'Y-m-d H:i:s' ) === $booking['start_utc'] ) {
 					return array(
 						'id'      => $id,
@@ -299,9 +299,7 @@ final class BookingEngine {
 				$now     = $this->now()->format( 'Y-m-d H:i:s' );
 				$booking = $this->store->booking( $db, $id, $expected );
 				$status  = (int) $booking['status'];
-				if ( ! in_array( $status, array( BookingStore::PENDING, BookingStore::CONFIRMED ), true ) ) {
-					throw new BookingFailure( 'policy_conflict' );
-				}
+				$this->requireUpcomingActive( $booking, $status, $now );
 				$unsafe = $db->select(
 					'SELECT id FROM ' . $this->store->table( 'notification_outbox' ) .
 					' WHERE booking_id = CAST(? AS UNSIGNED) AND state IN (3, 7) LIMIT 1',
@@ -371,7 +369,7 @@ final class BookingEngine {
 		);
 	}
 
-	private function requireMovable( array $booking, int $status, string $now ): void {
+	private function requireUpcomingActive( array $booking, int $status, string $now ): void {
 		if ( ! in_array( $status, array( BookingStore::PENDING, BookingStore::CONFIRMED ), true ) || $booking['start_utc'] <= $now ) {
 			throw new BookingFailure( 'policy_conflict' );
 		}
