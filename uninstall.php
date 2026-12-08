@@ -29,6 +29,7 @@ if ( ! defined( 'ABSPATH' ) || ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 		Capabilities::revokeFromRoles();
 		delete_option( Plugin::PURGE_ON_UNINSTALL_OPTION );
 		delete_option( Plugin::BUSINESS_NAME_OPTION );
+		delete_option( Capabilities::OPERATIONS_VERSION_OPTION );
 	} catch ( Throwable $error ) {
 		wp_die( esc_html__( 'AppointBridge could not finish removing its data. Ask your site administrator to check the installation and database requirements before retrying.', 'appointbridge' ) );
 	}

@@ -33,6 +33,7 @@ final class AdminBookingRead {
 		BookingStore::COMPLETED_EVENT => 'completed',
 		BookingStore::NO_SHOW_EVENT   => 'no_show',
 		BookingStore::RESCHEDULED     => 'rescheduled',
+		BookingStore::CONTACT_CHANGED => 'contact_changed',
 	);
 
 	public function __construct( private readonly Connection $db, private readonly TableNames $tables ) {}
@@ -130,7 +131,7 @@ final class AdminBookingRead {
 			$values[] = strtolower( self::email( $query['email'] ) );
 		}
 		$rows = $this->db->select(
-			'SELECT CAST(id AS CHAR) AS id, name, email, version FROM ' . $this->tables->sql( 'customers' ) . ' WHERE ' . implode( ' AND ', $where ) . ' ORDER BY id LIMIT ?',
+			'SELECT CAST(c.id AS CHAR) AS id, c.name, c.email, c.version FROM ' . $this->tables->sql( 'customers' ) . ' c WHERE ' . implode( ' AND ', $where ) . ' ORDER BY c.id LIMIT ?',
 			array_merge( $values, array( $limit + 1 ) )
 		);
 		return self::page( array_map( self::customerSummary( ... ), $rows ), $limit );

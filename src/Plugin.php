@@ -6,6 +6,7 @@
 namespace SabbirTechLabs\AppointBridge;
 
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\Lifecycle;
+use SabbirTechLabs\AppointBridge\Infrastructure\WordPress\Operations;
 use SabbirTechLabs\AppointBridge\Presentation\AdminScreen;
 use SabbirTechLabs\AppointBridge\Presentation\Assets;
 use SabbirTechLabs\AppointBridge\Presentation\Embeds;
@@ -21,6 +22,7 @@ final class Plugin {
 		register_deactivation_hook( $pluginFile, array( self::class, 'deactivate' ) );
 		add_action( 'admin_init', array( self::class, 'upgrade' ) );
 		Route::install();
+		Operations::register();
 
 		$assets = new Assets( $pluginFile );
 		( new AdminScreen( $assets ) )->register();
@@ -35,13 +37,14 @@ final class Plugin {
 		try {
 			Lifecycle::install();
 			Capabilities::grantToAdministrator();
+			Operations::schedule();
 		} catch ( Throwable $error ) {
 			wp_die( esc_html__( 'AppointBridge could not finish activation. Ask your site administrator to check the installation and database requirements.', 'appointbridge' ) );
 		}
 	}
 
 	public static function deactivate(): void {
-		// Foundation has no scheduled jobs. Data and capabilities remain available for reactivation.
+		Operations::unschedule();
 	}
 
 	public static function upgrade(): void {
@@ -51,6 +54,8 @@ final class Plugin {
 
 		try {
 			Lifecycle::upgradeIfNeeded();
+			Capabilities::upgradeIfNeeded();
+			Operations::schedule();
 		} catch ( Throwable $error ) {
 			add_action( 'admin_notices', array( self::class, 'showUpgradeNotice' ) );
 		}

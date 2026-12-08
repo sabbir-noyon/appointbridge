@@ -11,6 +11,7 @@ namespace SabbirTechLabs\AppointBridge\Rest;
 
 use SabbirTechLabs\AppointBridge\Application\Booking\BookingFailure;
 use SabbirTechLabs\AppointBridge\Application\Catalog\CatalogException;
+use SabbirTechLabs\AppointBridge\Application\Notifications\NotificationFailure;
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\DatabaseException;
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\MaintenanceException;
 
@@ -27,6 +28,7 @@ final class Route {
 		PublicRoutes::register();
 		CatalogAdminRoutes::register();
 		BookingAdminRoutes::register();
+		NotificationRoutes::register();
 	}
 
 	public static function register( string $path, string $method, string|array|null $capability, callable $callback ): void {
@@ -164,7 +166,7 @@ final class Route {
 		}
 
 		$reason = match ( true ) {
-			$failure instanceof HttpFailure, $failure instanceof BookingFailure => $failure->reason,
+			$failure instanceof HttpFailure, $failure instanceof BookingFailure, $failure instanceof NotificationFailure => $failure->reason,
 			$failure instanceof CatalogException => $failure->getMessage(),
 			$failure instanceof \InvalidArgumentException => 'invalid_input',
 			$failure instanceof MaintenanceException => 'maintenance',
@@ -184,6 +186,7 @@ final class Route {
 			'replay_unavailable' => array( 409, __( 'This booking key is no longer available.', 'appointbridge' ) ),
 			'notice_unavailable' => array( 503, __( 'Online booking is unavailable until a privacy notice is published.', 'appointbridge' ) ),
 			'policy_conflict' => array( 409, __( 'This action conflicts with the current booking rules or reservations.', 'appointbridge' ) ),
+			'notification_in_progress' => array( 409, __( 'A notification is still being processed or needs reconciliation. Resolve it before changing this booking contact.', 'appointbridge' ) ),
 			'rate_limited' => array( 429, __( 'Too many requests. Try again later.', 'appointbridge' ) ),
 			'maintenance' => array( 503, __( 'Booking is temporarily unavailable for maintenance.', 'appointbridge' ) ),
 			'temporarily_unavailable' => array( 503, __( 'The service is temporarily unavailable.', 'appointbridge' ) ),

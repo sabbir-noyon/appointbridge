@@ -60,8 +60,9 @@ final class AdminScreen {
 		if ( null === $this->landingCapability() ) {
 			wp_die( esc_html__( 'You do not have permission to manage AppointBridge.', 'appointbridge' ) );
 		}
-		$values          = array_map( 'current_user_can', self::MENU );
-		$values['purge'] = current_user_can( 'delete_plugins' );
+		$values                           = array_map( 'current_user_can', self::MENU );
+		$values['purge']                  = current_user_can( 'delete_plugins' );
+		$values['reconcileNotifications'] = current_user_can( Capabilities::RECONCILE_NOTIFICATIONS );
 		?>
 		<div id="appointbridge-admin"
 			data-api-root="<?php echo esc_url( rest_url( Route::NAMESPACE . '/' ) ); ?>"

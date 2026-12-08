@@ -27,6 +27,7 @@ final class BookingAdminRoutes {
 		Route::register( '/admin/bookings/context', 'GET', Capabilities::MANAGE_BOOKINGS, self::context( ... ) );
 		Route::register( $booking . '/availability', 'GET', Capabilities::MANAGE_BOOKINGS, self::availability( ... ) );
 		Route::register( $booking . '/reschedule', 'POST', Capabilities::MANAGE_BOOKINGS, self::reschedule( ... ) );
+		Route::register( $booking . '/contact', 'PATCH', array( Capabilities::MANAGE_BOOKINGS, Capabilities::VIEW_CUSTOMERS, Capabilities::EDIT_CUSTOMERS ), self::correctBookingContact( ... ) );
 
 		Route::register( '/admin/customers', 'GET', Capabilities::VIEW_CUSTOMERS, self::customers( ... ) );
 		Route::register( '/admin/customers/search', 'POST', Capabilities::VIEW_CUSTOMERS, self::searchCustomers( ... ) );
@@ -102,6 +103,14 @@ final class BookingAdminRoutes {
 	private static function customers( Request $request ): array {
 		$query = $request->query( array( 'cursor', 'per_page' ) );
 		return Services::read( static fn ( Connection $db, TableNames $tables ): array => ( new AdminBookingRead( $db, $tables ) )->customers( $query ) );
+	}
+
+	private static function correctBookingContact( Request $request ): array {
+		$id      = Request::id( $request->path( 'id' ) );
+		$body    = $request->body( array( 'expected_version', 'name', 'email', 'phone' ) );
+		$version = AdminBookingRead::version( $body['expected_version'] );
+		$actor   = Request::id( (string) get_current_user_id() );
+		return Services::booking( static fn ( BookingEngine $engine ): array => $engine->correctContact( $id, $version, $body['name'], $body['email'], $body['phone'], $actor ) );
 	}
 
 	private static function searchCustomers( Request $request ): array {
