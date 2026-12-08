@@ -65,6 +65,36 @@ try {
     await reconcile.click();
     await jobs.getByText('Closed without resend', { exact: true }).waitFor();
 
+    const beforePolicy = await api('/admin/settings');
+    const preference = page.getByRole('checkbox', { name: 'Booking confirmation', exact: true });
+    const oldConfirmation = await preference.isChecked();
+    await preference.setChecked(!oldConfirmation);
+    await page.getByRole('button', { name: 'Save notification preferences' }).click();
+    await page.getByText('Changes saved.', { exact: true }).waitFor();
+    await page.reload();
+    await preference.waitFor();
+    assert.equal(await preference.isChecked(), !oldConfirmation);
+    assert.equal((await api('/admin/settings')).mail_template_mask, beforePolicy.mail_template_mask ^ 2);
+    await preference.setChecked(oldConfirmation);
+    await page.getByRole('button', { name: 'Save notification preferences' }).click();
+    await page.getByText('Changes saved.', { exact: true }).waitFor();
+
+    await open(bookingPage + '#settings');
+    const retention = page.getByRole('spinbutton', { name: 'Retention period (days)' });
+    const savePolicy = page.getByRole('button', { name: 'Save booking policy' });
+    await retention.fill('0');
+    assert(await savePolicy.isDisabled(), 'Out-of-range retention must not be saved.');
+    assert.equal((await api('/admin/settings')).retention_days, beforePolicy.retention_days);
+    const retentionDays = beforePolicy.retention_days === 3650 ? 3649 : beforePolicy.retention_days + 1;
+    await retention.fill(String(retentionDays));
+    await savePolicy.click();
+    await page.getByText('Changes saved.', { exact: true }).waitFor();
+    await page.reload();
+    await retention.waitFor();
+    assert.equal(await retention.inputValue(), String(retentionDays));
+    assert.equal((await api('/admin/settings')).retention_days, retentionDays);
+    console.log('PASS notification preferences persist; retention range and persistence verified.');
+
     const pending = (await api('/admin/bookings', { status: 'pending' })).items[0];
     assert(pending, 'Expected a synthetic active booking.');
     await open(bookingPage + '#bookings/' + pending.id);
@@ -78,6 +108,22 @@ try {
     assert.equal((await api('/admin/bookings/' + pending.id)).contact.email, 'browser-contact@example.test');
 
     await page.setViewportSize({ width: 1440, height: 980 });
+    const snapshot = (await api('/admin/bookings/' + pending.id)).contact;
+    const profile = await api('/admin/customers/' + snapshot.customer_id);
+    await open(bookingPage + '#customers');
+    await page.getByLabel('Search by').selectOption('email');
+    await page.getByLabel('Customer email', { exact: true }).fill(profile.email);
+    await page.getByRole('button', { name: 'Search customers' }).click();
+    await page.getByRole('button', { name: 'View customer: ' + profile.name, exact: true }).click();
+    const customer = page.getByRole('region', { name: 'Customer profile' });
+    await customer.getByRole('button', { name: 'Edit contact details' }).click();
+    await customer.getByLabel('Customer name', { exact: true }).fill('QA independent profile');
+    await customer.getByRole('button', { name: 'Save contact details' }).click();
+    await customer.getByText('Customer profile saved.', { exact: true }).waitFor();
+    assert.equal((await api('/admin/customers/' + snapshot.customer_id)).name, 'QA independent profile');
+    assert.deepEqual((await api('/admin/bookings/' + pending.id)).contact, snapshot);
+    console.log('PASS customer profile correction preserves the separate booking snapshot.');
+
     const erasedEmail = 'corrected-booking@example.test';
     const cancelled = (await api('/admin/bookings', { status: 'cancelled' })).items[0];
     assert(cancelled, 'Expected a synthetic terminal booking.');

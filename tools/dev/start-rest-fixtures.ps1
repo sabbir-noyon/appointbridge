@@ -2,7 +2,8 @@ param(
     [ValidateSet('All', 'Floor', 'Current')]
     [string] $Lane = 'All',
     [switch] $Browser,
-    [switch] $Foundation
+    [switch] $Foundation,
+    [switch] $Pagination
 )
 
 $ErrorActionPreference = 'Stop'
@@ -176,7 +177,7 @@ foreach ($laneConfig in $lanes) {
         }
         Copy-Item -LiteralPath (Join-Path $repo 'src') -Destination $plugin.FullName -Recurse
         Copy-Item -LiteralPath (Join-Path $repo 'blocks') -Destination $plugin.FullName -Recurse
-        if ($Browser) {
+        if ($Browser -or $Pagination) {
             Copy-Item -LiteralPath (Join-Path $repo 'build') -Destination $plugin.FullName -Recurse
         }
         $composerEnvironment = @{
@@ -225,7 +226,7 @@ foreach ($laneConfig in $lanes) {
         if ($result.Code -ne 0) {
             throw "REST verification failed in lane $($laneConfig.Name) (exit $($result.Code))."
         }
-        if ($Browser) {
+        if ($Browser -or $Pagination) {
             $node = Join-Path $runtime 'node/node-v24.23.0-win-x64/node.exe'
             $browserEnvironment = @{
                 APPOINTBRIDGE_ALLOW_FIXTURES = '1'
@@ -235,13 +236,29 @@ foreach ($laneConfig in $lanes) {
                 AB_REVIEW_LANE = $laneConfig.Name
             }
             if ($env:AB_REVIEW_SCREENSHOTS) { $browserEnvironment.AB_REVIEW_SCREENSHOTS = $env:AB_REVIEW_SCREENSHOTS }
-            $result = Invoke-FixtureProcess $node @((Join-Path $PSScriptRoot 'verify-phase4-browser.mjs')) $browserEnvironment 150
-            foreach ($output in $result.Output, $result.Error) {
-                $message = Protect-FixtureOutput $output $sessions $dbPassword
-                if ($message) { Write-Output $message }
+            if ($Browser) {
+                $result = Invoke-FixtureProcess $node @((Join-Path $PSScriptRoot 'verify-phase4-browser.mjs')) $browserEnvironment 150
+                foreach ($output in $result.Output, $result.Error) {
+                    $message = Protect-FixtureOutput $output $sessions $dbPassword
+                    if ($message) { Write-Output $message }
+                }
+                if ($result.Code -ne 0) { throw "Phase 4 browser verification failed in lane $($laneConfig.Name) (exit $($result.Code))." }
+                Write-Output "Phase 4 Playwright result in $($laneConfig.Name): exit 0."
             }
-            if ($result.Code -ne 0) { throw "Phase 4 browser verification failed in lane $($laneConfig.Name) (exit $($result.Code))." }
-            Write-Output "Phase 4 Playwright result in $($laneConfig.Name): exit 0."
+            if ($Pagination) {
+                $seedPath = Join-Path $PSScriptRoot 'seed-phase4-pagination.php'
+                $seed = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $seedPath) $fixtureEnvironment 180
+                if ($seed.Code -ne 0) { throw "Pagination seed failed in lane $($laneConfig.Name) (exit $($seed.Code))." }
+                $browserEnvironment.AB_PHASE4_PAGINATION = '1'
+                $browserEnvironment.AB_PAGINATION_SEED = $seed.Output.Trim()
+                $result = Invoke-FixtureProcess $node @((Join-Path $PSScriptRoot 'verify-phase4-pagination.mjs')) $browserEnvironment 240
+                foreach ($output in $result.Output, $result.Error) {
+                    $message = Protect-FixtureOutput $output $sessions $dbPassword
+                    if ($message) { Write-Output $message }
+                }
+                if ($result.Code -ne 0) { throw "Pagination browser verification failed in lane $($laneConfig.Name) (exit $($result.Code))." }
+                Write-Output "Pagination Playwright result in $($laneConfig.Name): exit 0."
+            }
         }
         Stop-FixtureProcess $server
         $server = $null
