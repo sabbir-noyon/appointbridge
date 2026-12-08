@@ -307,6 +307,9 @@ $api(403, 'GET', '/admin/services', null, 'admin-invalid');
 $api(403, 'GET', '/admin/services', null, 'none');
 $api(403, 'GET', '/admin/customers/1', null, 'bookings');
 $api(403, 'GET', '/admin/bookings/1', null, 'customers');
+$api(401, 'GET', '/admin/notifications', null, null);
+$api(403, 'GET', '/admin/notifications', null, 'customers');
+$api(403, 'POST', '/admin/notifications/1/reconcile', ['expected_revision' => 1, 'outcome' => 'retired', 'sender_ended' => true], 'bookings');
 $http->request(403, 'GET', '/admin/settings', null, 'admin', extraHeaders: ['Origin: https://fixture.example.test'], code: 'appointbridge_forbidden_origin');
 $api(200, 'PATCH', '/admin/settings', ['create_ip_limit' => 30, 'create_site_limit' => 60, 'create_email_limit' => 20, 'read_ip_limit' => 120, 'notice_minutes' => 0]);
 $api(200, 'PATCH', '/admin/settings', ['business_name' => 'Synthetic Appointment Office']);
@@ -350,6 +353,24 @@ $api(400, 'GET', '/staff', null, null, ['service_id' => '0' . $service]);
 $api(400, 'GET', '/services', null, null, ['per_page' => '51']);
 $api(400, 'GET', '/services', null, null, ['unknown' => 'x']);
 
+$expectedCatalog = [$service];
+for ($index = 0; $index < 11; ++$index) {
+	$expectedCatalog[] = $api(201, 'POST', '/admin/services', ['name' => "Synthetic Catalog $index", 'duration_minutes' => 30])['id'];
+}
+foreach (['/services' => null, '/admin/services' => 'admin'] as $path => $identity) {
+	$actual = [];
+	$query = ['per_page' => '4'] + (null === $identity ? [] : ['active' => '1']);
+	for ($page = 0; $page < 4; ++$page) {
+		$catalog = $api(200, 'GET', $path, null, $identity, $query);
+		$actual = array_merge($actual, array_column($catalog['items'], 'id'));
+		if (null === $catalog['next_cursor']) {
+			break;
+		}
+		$query['cursor'] = $catalog['next_cursor'];
+	}
+	restVerify($actual === $expectedCatalog, 'Catalog cursor skipped or reordered numeric IDs across a digit boundary.');
+}
+
 $payload = [
 	'service_id' => $service, 'staff_id' => $staff, 'start_utc' => $day . 'T09:00:00Z',
 	'name' => 'Synthetic Visitor', 'email' => 'fixture-visitor@example.test',
@@ -369,6 +390,7 @@ restVerify(array_keys($receipt) === ['reference','received_at','status'] && $rec
 restVerify($receipt === $http->request(200, 'POST', '/bookings', $payload, extraHeaders: $intent), 'Same-key HTTP receipt changed.');
 $http->request(409, 'POST', '/bookings', array_replace($payload, ['name' => 'Different Fixture Name']), extraHeaders: $intent, code: 'appointbridge_idempotency_mismatch');
 $http->request(409, 'POST', '/bookings', array_replace($payload, ['start_utc' => $day . 'T09:15:00Z']), extraHeaders: ['Idempotency-Key: ' . restKey()], code: 'appointbridge_slot_unavailable');
+$http->request(409, 'POST', '/bookings', array_replace($payload, ['start_utc' => $day . 'T09:15:00Z', 'email' => 'not-in-fixture@example.test']), extraHeaders: ['Idempotency-Key: ' . restKey()], code: 'appointbridge_slot_unavailable');
 $available = $api(200, 'GET', '/availability', null, null, $dayQuery);
 restVerify($available['slots'][0]['start_utc'] === $day . 'T09:30:00Z', 'Occupied time remained available.');
 
@@ -399,11 +421,31 @@ $api(200, 'PATCH', "/admin/customers/$customerId", ['expected_version' => 1, 'na
 $api(409, 'PATCH', "/admin/customers/$customerId", ['expected_version' => 1, 'name' => 'Stale Customer']);
 restVerify($api(200, 'GET', "/admin/bookings/$id")['contact']['name'] === $payload['name'], 'Customer update rewrote a booking snapshot.');
 
-$api(200, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 1, 'status' => 'confirmed'], 'bookings');
+$correction = ['expected_version' => 1, 'name' => 'Corrected Booking Contact', 'email' => 'corrected-booking@example.test', 'phone' => null];
+$api(403, 'PATCH', "/admin/bookings/$id/contact", $correction, 'bookings');
+$api(403, 'PATCH', "/admin/bookings/$id/contact", $correction, 'customers');
+$api(403, 'PATCH', "/admin/bookings/$id/contact", $correction, 'admin-invalid');
+$api(400, 'PATCH', "/admin/bookings/$id/contact", $correction + ['customer_id' => $customerId]);
+$api(400, 'PATCH', "/admin/bookings/$id/contact", array_replace($correction, ['email' => "header@example.test\r\nBcc: other@example.test"]));
+$api(404, 'PATCH', '/admin/bookings/9999999999/contact', $correction);
+$corrected = $api(200, 'PATCH', "/admin/bookings/$id/contact", $correction);
+restVerify($corrected === ['id' => $id, 'version' => 2], 'Contact correction exposed contact data or failed versioning.');
+$api(409, 'PATCH', "/admin/bookings/$id/contact", $correction);
+$changed = $api(200, 'GET', "/admin/bookings/$id");
+restVerify($changed['contact']['email'] === $correction['email'] && $changed['contact']['customer_id'] === $customerId
+	&& $changed['events'][0]['event'] === 'contact_changed', 'Booking snapshot, group link or audit event is incorrect.');
+restVerify($api(200, 'GET', "/admin/customers/$customerId")['email'] === $payload['email'], 'Snapshot correction rewrote the customer profile.');
+restVerify($receipt === $http->request(200, 'POST', '/bookings', $payload, extraHeaders: $intent), 'Snapshot correction changed the immutable receipt.');
+$jobs = $api(200, 'GET', '/admin/notifications', null, 'bookings', ['state' => 'suppressed']);
+restVerify(count($jobs['items']) === 1 && $jobs['items'][0]['booking_id'] === $id && $jobs['items'][0]['event'] === 'receipt'
+	&& !str_contains(json_encode($jobs), $payload['email']) && !array_key_exists('lease_token', $jobs['items'][0]), 'Correction failed to suppress the original receipt or redaction failed.');
+restVerify([] === $api(200, 'GET', '/admin/notifications', null, 'bookings', ['state' => 'queued'])['items'], 'Snapshot correction queued unintended mail.');
+
+$api(200, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 2, 'status' => 'confirmed'], 'bookings');
 $api(409, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 1, 'status' => 'cancelled'], 'bookings');
-$api(200, 'POST', "/admin/bookings/$id/reschedule", ['expected_version' => 2, 'staff_id' => $secondStaff, 'start_utc' => $day . 'T10:30:00Z'], 'bookings');
-$api(409, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 3, 'status' => 'completed'], 'bookings');
-$api(200, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 3, 'status' => 'cancelled'], 'bookings');
+$api(200, 'POST', "/admin/bookings/$id/reschedule", ['expected_version' => 3, 'staff_id' => $secondStaff, 'start_utc' => $day . 'T10:30:00Z'], 'bookings');
+$api(409, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 4, 'status' => 'completed'], 'bookings');
+$api(200, 'POST', "/admin/bookings/$id/transition", ['expected_version' => 4, 'status' => 'cancelled'], 'bookings');
 $dashboard = $api(200, 'GET', '/admin/dashboard', null, 'bookings', ['from' => $day, 'to' => $day]);
 restVerify(isset($dashboard['counts'], $dashboard['upcoming']) && !str_contains(json_encode($dashboard), $payload['email']), 'Dashboard projection exposed contacts.');
 
@@ -420,12 +462,19 @@ try {
 			$session->execute('UPDATE ' . $tables->sql('bookings') . ' SET start_utc=DATE_SUB(start_utc, INTERVAL 10 DAY), end_utc=DATE_SUB(end_utc, INTERVAL 10 DAY) WHERE id=CAST(? AS UNSIGNED)', [$newId]);
 			$session->execute('UPDATE ' . $tables->sql('booking_slots') . ' SET slot_start_utc=DATE_SUB(slot_start_utc, INTERVAL 10 DAY) WHERE booking_id=CAST(? AS UNSIGNED)', [$newId]);
 		});
+		$api(409, 'PATCH', "/admin/bookings/$newId/contact", array_replace($correction, ['expected_version' => 2]));
 		$result = $api(200, 'POST', "/admin/bookings/$newId/transition", ['expected_version' => 2, 'status' => $final], 'bookings');
 		restVerify($result['status'] === $final, 'Historical fixture transition returned the wrong status.');
 	}
 
 	$api(200, 'PATCH', '/admin/settings', ['create_ip_limit' => 1]);
 	$http->request(429, 'POST', '/bookings', array_replace($payload, ['start_utc' => $day . 'T14:00:00Z']), extraHeaders: ['Idempotency-Key: ' . restKey()], code: 'appointbridge_rate_limited');
+	$http->request(429, 'POST', '/bookings', array_replace($payload, ['start_utc' => $day . 'T14:00:00Z', 'email' => 'unrelated-guest@example.test']), extraHeaders: [
+		'Idempotency-Key: ' . restKey(),
+		'X-Forwarded-For: 192.0.2.11',
+		'X-Real-IP: 198.51.100.13',
+		'Forwarded: for=203.0.113.17',
+	], code: 'appointbridge_rate_limited');
 	restVerify($receipt === $http->request(200, 'POST', '/bookings', $payload, extraHeaders: $intent), 'New-intent quota blocked an existing replay.');
 	$api(200, 'PATCH', '/admin/settings', ['create_ip_limit' => 30]);
 
@@ -459,6 +508,16 @@ try {
 	restVerify($receipt === $http->request(200, 'POST', '/bookings', $payload, extraHeaders: $intent), 'A notice update changed the committed receipt.');
 	restVerify($beforeRejection === restBookingCounts($db, $tables), 'Stale intake or replay changed the reservation row set.');
 	echo "PASS protected time zone, stale privacy version rejection, and receipt replay across a notice update.\n";
+	if ('1' === getenv('AB_PHASE4_BROWSER')) {
+		$tx->write(static function (Connection $session) use ($tables, $id): void {
+			$changed = $session->execute(
+				'UPDATE ' . $tables->sql('notification_outbox') . ' SET state = 7, next_attempt_utc = NULL, revision = revision + 1, last_error_code = 2'
+				. ' WHERE booking_id = CAST(? AS UNSIGNED) AND event_code = 3 AND state = 1',
+				[$id]
+			);
+			restVerify(1 === $changed, 'Expected one synthetic, unsent cancellation for browser reconciliation.');
+		});
+	}
 } finally {
 	$db->close();
 }

@@ -1,6 +1,8 @@
 param(
     [ValidateSet('All', 'Floor', 'Current')]
-    [string] $Lane = 'All'
+    [string] $Lane = 'All',
+    [switch] $Browser,
+    [switch] $Foundation
 )
 
 $ErrorActionPreference = 'Stop'
@@ -118,7 +120,8 @@ function Protect-FixtureOutput {
     }
     foreach ($session in $Sessions.PSObject.Properties.Value) {
         $value = $session.cookie.Split('=', 2)[1]
-        foreach ($token in @($session.cookie, $value, [Uri]::UnescapeDataString($value), $session.nonce)) {
+        $auth = $session.adminCookie.Split('=', 2)[1]
+        foreach ($token in @($session.cookie, $value, [Uri]::UnescapeDataString($value), $session.adminCookie, $auth, [Uri]::UnescapeDataString($auth), $session.nonce)) {
             if ($token) {
                 $Text = $Text.Replace($token, '[redacted]')
             }
@@ -173,6 +176,9 @@ foreach ($laneConfig in $lanes) {
         }
         Copy-Item -LiteralPath (Join-Path $repo 'src') -Destination $plugin.FullName -Recurse
         Copy-Item -LiteralPath (Join-Path $repo 'blocks') -Destination $plugin.FullName -Recurse
+        if ($Browser) {
+            Copy-Item -LiteralPath (Join-Path $repo 'build') -Destination $plugin.FullName -Recurse
+        }
         $composerEnvironment = @{
             COMPOSER_DISABLE_NETWORK = '1'
             COMPOSER_HOME = Join-Path $fixture.FullName 'composer-home'
@@ -184,7 +190,8 @@ foreach ($laneConfig in $lanes) {
             throw 'Could not install the fixture plugin production autoloader.'
         }
 
-        $setup = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'setup') $fixtureEnvironment
+        Write-Output "Preparing disposable WordPress in lane $($laneConfig.Name)."
+        $setup = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'setup') $fixtureEnvironment 240
         if ($setup.Code -ne 0) {
             throw "WordPress fixture setup failed in lane $($laneConfig.Name) (exit $($setup.Code))."
         }
@@ -206,8 +213,9 @@ foreach ($laneConfig in $lanes) {
 
         $testEnvironment = $fixtureEnvironment.Clone()
         $testEnvironment.AB_REST_SESSION = $setup.Output.Trim()
+        if ($Browser) { $testEnvironment.AB_PHASE4_BROWSER = '1' }
         Write-Output "Verifying REST in lane $($laneConfig.Name)."
-        $result = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $verifier) $testEnvironment 240
+        $result = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $verifier) $testEnvironment 360
         foreach ($output in $result.Output, $result.Error) {
             $message = Protect-FixtureOutput $output $sessions $dbPassword
             if ($message) {
@@ -217,8 +225,34 @@ foreach ($laneConfig in $lanes) {
         if ($result.Code -ne 0) {
             throw "REST verification failed in lane $($laneConfig.Name) (exit $($result.Code))."
         }
+        if ($Browser) {
+            $node = Join-Path $runtime 'node/node-v24.23.0-win-x64/node.exe'
+            $browserEnvironment = @{
+                APPOINTBRIDGE_ALLOW_FIXTURES = '1'
+                AB_REST_URL = $url
+                AB_REST_SESSION = $testEnvironment.AB_REST_SESSION
+                AB_REVIEW_EDGE = Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.exe'
+                AB_REVIEW_LANE = $laneConfig.Name
+            }
+            if ($env:AB_REVIEW_SCREENSHOTS) { $browserEnvironment.AB_REVIEW_SCREENSHOTS = $env:AB_REVIEW_SCREENSHOTS }
+            $result = Invoke-FixtureProcess $node @((Join-Path $PSScriptRoot 'verify-phase4-browser.mjs')) $browserEnvironment 150
+            foreach ($output in $result.Output, $result.Error) {
+                $message = Protect-FixtureOutput $output $sessions $dbPassword
+                if ($message) { Write-Output $message }
+            }
+            if ($result.Code -ne 0) { throw "Phase 4 browser verification failed in lane $($laneConfig.Name) (exit $($result.Code))." }
+            Write-Output "Phase 4 Playwright result in $($laneConfig.Name): exit 0."
+        }
         Stop-FixtureProcess $server
         $server = $null
+        if ($Foundation) {
+            $cli = Join-Path $env:LOCALAPPDATA 'Programs/Local/resources/extraResources/bin/wp-cli/wp-cli.phar'
+            $foundationScript = Join-Path $PSScriptRoot 'verify-foundation.php'
+            $foundationRun = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $cli, "--path=$site", 'eval-file', $foundationScript) $fixtureEnvironment 150
+            if ($foundationRun.Code -ne 0) { throw "Foundation verification failed in lane $($laneConfig.Name) (exit $($foundationRun.Code))." }
+            Write-Output (Protect-FixtureOutput $foundationRun.Output $sessions $dbPassword)
+            Write-Output "Foundation result in $($laneConfig.Name): exit 0."
+        }
         foreach ($uninstallMode in 'retain', 'purge') {
             $verification = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, $uninstallMode) $fixtureEnvironment
             $success = "PASS WordPress uninstall $uninstallMode."
@@ -230,7 +264,7 @@ foreach ($laneConfig in $lanes) {
     } finally {
         Stop-FixtureProcess $server
         if (Test-Path -LiteralPath (Join-Path $fixture.FullName 'fixture-owner') -PathType Leaf) {
-            $cleanup = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'cleanup') $fixtureEnvironment
+            $cleanup = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'cleanup') $fixtureEnvironment 240
             $cleanupSucceeded = $cleanup.Code -eq 0
         } else {
             $cleanupSucceeded = $true

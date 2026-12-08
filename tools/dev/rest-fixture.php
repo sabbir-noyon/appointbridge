@@ -10,6 +10,7 @@ declare(strict_types=1);
 use SabbirTechLabs\AppointBridge\Capabilities;
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\Connection;
 use SabbirTechLabs\AppointBridge\Infrastructure\Database\Endpoint;
+use SabbirTechLabs\AppointBridge\Infrastructure\WordPress\Operations;
 
 requireFixtureEnvironment();
 
@@ -169,9 +170,13 @@ function verifyFixtureLifecycle(string $site, string $prefix, bool $purge): void
 	if (!is_plugin_active($entry) || false === get_option($schemaOption)) {
 		throw new RuntimeException('Fixture plugin is not active.');
 	}
+	Operations::schedule();
+	Operations::schedule();
+	verifyFixtureSchedules(1);
 	update_option($businessOption, 'Fictional fixture business');
 	update_option('appointbridge_purge_on_uninstall', $purge ? '1' : '0');
 	deactivate_plugins($entry);
+	verifyFixtureSchedules(0);
 	uninstall_plugin($entry);
 
 	$role = get_role('administrator');
@@ -188,6 +193,19 @@ function verifyFixtureLifecycle(string $site, string $prefix, bool $purge): void
 		|| !$role->has_cap(Capabilities::MANAGE_BOOKINGS) || is_wp_error(activate_plugin($entry))
 	) {
 		throw new RuntimeException('Default WordPress uninstall did not retain plugin data.');
+	}
+	verifyFixtureSchedules(1);
+}
+
+function verifyFixtureSchedules(int $expected): void {
+	$hooks = ['appointbridge_process_notifications' => 0, 'appointbridge_process_retention' => 0];
+	foreach (_get_cron_array() as $events) {
+		foreach ($hooks as $hook => $count) {
+			$hooks[$hook] = $count + count($events[$hook] ?? []);
+		}
+	}
+	if ([$expected, $expected] !== array_values($hooks)) {
+		throw new RuntimeException('Phase 4 fixture schedules were duplicated or not removed.');
 	}
 }
 
@@ -291,6 +309,7 @@ function fixtureSession(int $userId): array {
 	wp_set_current_user($userId);
 	return [
 		'cookie' => LOGGED_IN_COOKIE . '=' . rawurlencode($cookie),
+		'adminCookie' => AUTH_COOKIE . '=' . rawurlencode(wp_generate_auth_cookie($userId, $expires, 'auth', $token)),
 		'nonce' => wp_create_nonce('wp_rest'),
 	];
 }

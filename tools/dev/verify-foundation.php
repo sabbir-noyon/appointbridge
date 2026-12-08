@@ -131,6 +131,20 @@ try {
 	$state = $connection->select('SELECT schema_version, maintenance, migration_step FROM ' . $gate . ' WHERE id = 1')[0];
 	$verify((int) $state['schema_version'] === SchemaDefinition::VERSION && (int) $state['maintenance'] === 0, 'Repeat migration did not recover.');
 	$verify((int) $state['migration_step'] === count(TableNames::SUFFIXES), 'Migration did not verify all tables.');
+
+	$connection->execute('ALTER TABLE ' . $serviceTable . ' ENGINE=MyISAM');
+	try {
+		try {
+			$schema->install();
+			throw new LogicException('A non-InnoDB fixture table was accepted.');
+		} catch (RuntimeException $failure) {
+			$verify(str_contains($failure->getMessage(), 'unexpected owner, engine or collation'), 'Unexpected engine rejection.');
+		}
+		$verify(1 === (int) $connection->select('SELECT maintenance FROM ' . $gate . ' WHERE id=1')[0]['maintenance'], 'Rejected storage engine left admission open.');
+	} finally {
+		$connection->execute('ALTER TABLE ' . $serviceTable . ' ENGINE=InnoDB');
+		$schema->install();
+	}
 } finally {
 	$schema->purge();
 	try {
@@ -144,4 +158,4 @@ try {
 	}
 }
 
-WP_CLI::success('Capabilities, install, repeat/resume, rollback, read/write admission, projections and fixture purge passed.');
+WP_CLI::success('Capabilities, install, repeat/resume, rollback, read/write admission, unsupported-engine rejection, projections and fixture purge passed.');
