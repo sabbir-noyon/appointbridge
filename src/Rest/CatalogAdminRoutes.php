@@ -86,8 +86,8 @@ final class CatalogAdminRoutes {
 					$ids          = array_column( $rows, 'id' );
 					$placeholders = implode( ', ', array_fill( 0, count( $ids ), 'CAST(? AS UNSIGNED)' ) );
 					$links        = $db->select(
-						'SELECT CAST(staff_id AS CHAR) AS staff_id, CAST(service_id AS CHAR) AS service_id FROM ' .
-						$tables->sql( 'staff_services' ) . ' WHERE staff_id IN (' . $placeholders . ') ORDER BY staff_id, service_id',
+						'SELECT CAST(link.staff_id AS CHAR) AS staff_id, CAST(link.service_id AS CHAR) AS service_id FROM ' .
+						$tables->sql( 'staff_services' ) . ' link WHERE link.staff_id IN (' . $placeholders . ') ORDER BY link.staff_id, link.service_id',
 						$ids
 					);
 					foreach ( $links as $link ) {

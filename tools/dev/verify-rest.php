@@ -371,6 +371,19 @@ foreach (['/services' => null, '/admin/services' => 'admin'] as $path => $identi
 	restVerify($actual === $expectedCatalog, 'Catalog cursor skipped or reordered numeric IDs across a digit boundary.');
 }
 
+$assignmentIds = [$expectedCatalog[1], $expectedCatalog[array_key_last($expectedCatalog)]];
+restVerify(strcmp($assignmentIds[0], $assignmentIds[1]) > 0, 'Staff assignment fixture must cross a numeric digit boundary.');
+$assignmentStaff = $api(201, 'POST', '/admin/staff', [
+	'name' => 'Synthetic Assignment Ordering',
+	'service_ids' => array_reverse($assignmentIds),
+])['id'];
+$assignmentPage = $api(200, 'GET', '/admin/staff', null, $admin, ['cursor' => $secondStaff, 'per_page' => '1']);
+restVerify(
+	array_column($assignmentPage['items'], 'id') === [$assignmentStaff] &&
+	$assignmentPage['items'][0]['service_ids'] === $assignmentIds,
+	'Admin staff page did not return that staff member’s assignments in numeric service ID order.'
+);
+
 $payload = [
 	'service_id' => $service, 'staff_id' => $staff, 'start_utc' => $day . 'T09:00:00Z',
 	'name' => 'Synthetic Visitor', 'email' => 'fixture-visitor@example.test',
