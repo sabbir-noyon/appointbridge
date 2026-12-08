@@ -8,9 +8,11 @@ The closed table namespace is the WordPress prefix followed by `stlabab_`. The l
 
 Every operation takes a shared lock on the schema gate and checks the owner, exact version and maintenance flag. Readers can then use a consistent snapshot. Writers acquire the separate mutation guard before accessing business state. Migrations acquire a named lock, drain admitted transactions, and persist maintenance before issuing DDL. DDL steps are repeatable and checked against table ownership, column definitions, indexes and engine. After an interruption, rerun the normal activation or upgrade from a healthy connection. Readiness is restored only after all postconditions pass. The WordPress schema version option is an upgrade hint; the SQL gate is authoritative.
 
+Schema version 2 adds the retention index and a table for notification reconciliation audit records. Upgrade suppresses the pre-upgrade queued notifications in committed batches while admission is closed. Their history remains available. A later upgrade attempt resumes remaining rows after an interruption and an ordinary repeat install preserves current work. Purge checks for unresolved or armed notification rows while it holds exclusive admission.
+
 Use a direct TCP connection with TLS 1.2 or later, a matching endpoint certificate, and an absolute trusted CA path set as `APPOINTBRIDGE_DB_CA_FILE` in the WordPress configuration. The adapter also recognizes explicitly configured Unix sockets on capable hosts. See the [compatibility matrix](compatibility.md) for verified transports. The initial support boundary excludes multisite, database drop-ins and routed or read-only endpoints.
 
-Deactivation preserves tables and capabilities. Opt-in uninstall verifies all tables before dropping any, then removes only AppointBridge capabilities and options. Default uninstall keeps project data. Restore a backup or seek administrator review for orphaned or conflicting tables.
+Deactivation clears plugin schedules and preserves tables and capabilities. Opt-in uninstall verifies all tables before dropping any, then removes only AppointBridge capabilities and options. Default uninstall keeps project data. Restore a backup or seek administrator review for orphaned or conflicting tables.
 
 ## Verification
 

@@ -42,7 +42,18 @@ The booking list accepts `status`, `service_id`, `staff_id`, UTC `from` and `to`
 
 Service creation requires `name` and `duration_minutes`. Staff creation requires `name`. Supply a dated closure as `date` and an empty `windows` array, or supply the replacement working windows. Weekly changes supply a `weekly` object keyed by ISO weekday. Customer profile corrections leave the independent contact snapshot of each booking intact. Booking changes use the version returned by a fresh read. A stale version requires refreshing the record before asking the operator to confirm the change again.
 
-Business timezone, horizon, notice, retention, privacy notice version and admissions limits use the guarded policy service. WordPress-managed business name and uninstall policy are updated one at a time. Notification delivery, reconciliation, booking contact correction, and full privacy export and erasure have separate later integration boundaries.
+Business timezone, horizon, notice, retention, privacy notice version and admission limits use the guarded policy service. WordPress-managed business name and uninstall policy are updated one at a time.
+
+### Contact and notification operations
+
+| Method and route | Scope and request |
+| --- | --- |
+| `PATCH /admin/bookings/{id}/contact` | Bookings, customer view and customer edit capabilities. JSON requires `expected_version`, `name`, `email` and `phone`. Use JSON null to clear the phone number. Returns only ID and version. Updates an upcoming active booking snapshot only and queues no mail. Armed or unresolved sends return a conflict. |
+| `GET /admin/notifications` | Bookings capability. Standard bounded `cursor` and `per_page`, optional `state`. Projects job and booking IDs, event, state, revision, attempt count, timestamps and a fixed error code. |
+| `POST /admin/notifications/{id}/retry` | Bookings capability. JSON requires `expected_revision`. Requeues only a definite failed job that is still eligible. |
+| `POST /admin/notifications/{id}/reconcile` | Bookings and notification reconciliation capabilities. JSON requires `expected_revision`, `outcome` and `sender_ended: true`. Choose `accepted`, `not_sent` or `retired` following the evidence rules in [Operations](operations.md). |
+
+All routes require ordinary WordPress authentication, a valid REST nonce and the specified capabilities. Responses use no-store and exclude recipients, message content, transport diagnostics and lease tokens. Personal data export and erasure use WordPress privacy tools without a dedicated plugin REST endpoint.
 
 ## Response projections
 

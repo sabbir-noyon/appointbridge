@@ -22,7 +22,7 @@ The installed plugin requires single-site WordPress, 64-bit PHP with mysqli, and
 3. Publish a WordPress privacy policy page, select it in Settings → Privacy and review the AppointBridge privacy notice version before taking bookings.
 4. Add the AppointBridge Booking block or use [appointbridge_booking] on a page.
 
-Deactivation and standard uninstall preserve plugin data. An administrator with permission to delete plugins can opt into removing AppointBridge data during uninstall. Notification preferences are available in the workspace. Email delivery processing is pending.
+Deactivation and standard uninstall preserve plugin data. An administrator with permission to delete plugins can opt into removing AppointBridge data during uninstall. Booking notifications use WordPress mail and WP-Cron. The workspace reports mail transport acceptance, failures and unknown outcomes.
 
 == Changelog ==
 

@@ -16,7 +16,7 @@ The persisted global, peer and email counters use separate fixed UTC windows. Pu
 
 Replay and creation have independent budgets. The key's UUIDv7 issuance and expiry are checked to whole-second precision, allowing five minutes of future skew and expiring at the issuance second plus 48 hours. A tombstone denies reuse inside that window. A stale UUID is denied even when its row is gone. Guarded writes retry a known lock timeout or deadlock at most twice after rollback. On an unknown commit result, creation callers reconnect and submit the same key and payload. Administrative mutations refetch state and version before retry.
 
-Booking audit entries and eligible notification jobs are written in the same transaction. Confirmation supersedes the unsent receipt when enabled. When confirmation email is disabled, an unsent receipt can still acknowledge the original request using the current version. An already armed job is never rewritten. Completion and no-show do not queue new mail. Delivery, privacy operations, HTTP endpoints and visual integration are subsequent work.
+Booking audit entries and eligible notification jobs are written in the same transaction. Confirmation supersedes the unsent receipt when enabled. When confirmation email is disabled, an unsent receipt can still acknowledge the original request using the current version. An already armed job is never rewritten. Completion and no-show do not queue new mail. See [Operations](operations.md) for delivery, reconciliation, and data lifecycle behavior.
 
 ## Real-database verification
 
