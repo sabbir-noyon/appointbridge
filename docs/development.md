@@ -60,6 +60,8 @@ The fixture downloads the official ZIP for the pinned WordPress version and veri
 
 Use the [Foundation workflow](../.github/workflows/foundation.yml) for the PHP, WordPress, and database versions. On a Linux host with Docker, PHP with ZipArchive, Composer, OpenSSL and WP-CLI, run `DB_IMAGE=mariadb:10.11.20 WP_VERSION=6.9.12 bash tools/ci/wordpress-foundation.sh` to provision and verify a disposable lane. The MySQL lane uses `mysql:8.4.13.1` and WordPress 7.1.5. Use distinct fixture databases and ports when running multiple lanes on one host.
 
+Set `RELEASE_ZIP` to an absolute candidate ZIP path to use the native WordPress installer in either Linux lane. The workflow independently builds and compares two ZIPs and their inventories on each runner. The Foundation fixtures then verify activation, lifecycle and portable booking behavior against the resulting installation. Real transport-fault tests and Playwright/Mailpit verification remain separate fixture commands.
+
 For local email checks, route WordPress test mail to a loopback SMTP catcher such as Mailpit. Disable relay and forwarding, use only synthetic addresses under `.test`, and verify acceptance in the catcher's inbox. Disconnecting the catcher should leave the test site unable to send externally.
 
 ## Build the WordPress interfaces
@@ -99,3 +101,14 @@ The browser response-loss fixture drops the browser response after a successful 
 With both project-local database listeners running, use `./tools/dev/start-rest-fixtures.ps1 -Lane All` from PowerShell 7. Use `Floor` for PHP 8.3 with WordPress 6.9.12 and MariaDB, or `Current` for PHP 8.5 with WordPress 7.1.5 and MySQL. The launcher uses the existing project-local runtimes, TLS CA, cached official WordPress ZIPs and database settings. It installs a production dependency copy in a fresh temporary fixture path and uses a random database table prefix. Fixtures use synthetic contacts, no external mail, and loopback-only web servers. The launcher removes its fixture tables and files after verification. If cleanup fails, retain the reported prefix and inspect the fixture ownership marker before recovery.
 
 The suite drives real HTTP and WordPress cookie sessions. Run the standalone booking and fault suites as well for deterministic session ordering and write-by-write rollback coverage. See [booking-engine verification](booking-engine.md).
+
+For installed-package verification, stage the official WordPress ZIP for the chosen lane and the [Twenty Twenty-One 2.9 theme](https://wordpress.org/themes/twentytwentyone/) ZIP as `twentytwentyone.2.9.zip` in `.appointbridge-dev/downloads`. The classic theme SHA-256 is `51d4ac1dcaef18b0e35a1a313bce8115d3aa4ff315bb1143f95c223c38817d8b`. `Latest` uses [WordPress 7.2](https://wordpress.org/wordpress-7.2.zip) as `wordpress-7.2.zip`, with publisher SHA-1 `9f3496c6e1d8f6a7d7fe14fffaf9d67af2cb8e17`. Start the project-local no-relay Mailpit listeners before running the release fixture.
+
+```powershell
+$zip = (Resolve-Path 'dist/candidate/appointbridge-0.1.0-rc.1.zip').Path
+$sha = (Get-Content -LiteralPath 'dist/candidate/appointbridge-0.1.0-rc.1.inventory.json' -Raw | ConvertFrom-Json).sha256
+pwsh -NoProfile -File tools/dev/start-rest-fixtures.ps1 -Lane Floor -ReleaseZip $zip -ReleaseSha256 $sha -Browser -Pagination -Foundation
+pwsh -NoProfile -File tools/dev/start-rest-fixtures.ps1 -Lane Latest -ReleaseZip $zip -ReleaseSha256 $sha -Browser -Pagination -Foundation
+```
+
+The release launcher creates its own prefix and WordPress installation, checks that the installed file bytes match the ZIP, and runs the lifecycle and public booking against synthetic records. Use a fresh fixture for a demonstration. Capture the receipt, find the reference in Bookings, and review the corresponding local message in Mailpit. For a clean slate rerun the fixture launcher. The teardown removes only the marked temporary tables and home directory. It does not reset another WordPress installation.
