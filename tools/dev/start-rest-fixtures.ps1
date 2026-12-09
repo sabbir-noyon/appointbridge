@@ -4,6 +4,7 @@ param(
     [switch] $Browser,
     [switch] $Foundation,
     [switch] $Pagination,
+    [switch] $TrafficCron,
     [string] $ReleaseZip,
     [ValidatePattern('^[a-fA-F0-9]{64}$')]
     [string] $ReleaseSha256,
@@ -28,6 +29,7 @@ if ($ReleaseZip -or 'Latest' -eq $Lane) {
 
 $classic = Join-Path $runtime 'downloads/twentytwentyone.2.9.zip'
 if ([bool]$ReleaseZip -ne [bool]$ReleaseSha256) { throw 'Supply both the production ZIP and its expected SHA-256.' }
+if ($TrafficCron -and !$ReleaseZip) { throw 'Traffic-triggered WP-Cron verification requires the production ZIP fixture.' }
 if ($ReleaseZip) {
     $ReleaseZip = (Resolve-Path -LiteralPath $ReleaseZip).Path
     $ReleaseSha256 = $ReleaseSha256.ToLowerInvariant()
@@ -204,6 +206,7 @@ foreach ($laneConfig in $lanes) {
         AB_REST_DB_PASSWORD = $dbPassword
         AB_REST_PLUGIN_DB_HOST = ''
         AB_REST_OWNER = [Guid]::NewGuid().ToString('N')
+        AB_REST_TRAFFIC_CRON = '0'
     }
     $server = $null
     $cleanupSucceeded = $false
@@ -300,9 +303,38 @@ foreach ($laneConfig in $lanes) {
                 Invoke-ReleaseBrowser 'block' $node $browserEnvironment
                 $mailEnvironment = $fixtureEnvironment.Clone()
                 $mailEnvironment.AB_REST_RELEASE_MAIL = '1'
-                $cron = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'release-cron') $mailEnvironment
-                if ($cron.Code -ne 0) { throw "Packaged notification callback failed in lane $($laneConfig.Name). $($cron.Error.Trim())" }
-                Write-Output $cron.Output.Trim()
+                if ($TrafficCron) {
+                    $trigger = "$url/release-unrelated/"
+                    $null = Invoke-WebRequest -Uri $trigger -NoProxy -TimeoutSec 10
+                    $prepare = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'release-cron-prepare') $mailEnvironment
+                    if ($prepare.Code -ne 0) { throw "Could not prepare delayed traffic-Cron case in lane $($laneConfig.Name). $($prepare.Error.Trim())" }
+                    Write-Output $prepare.Output.Trim()
+
+                    Stop-FixtureProcess $server
+                    $server = $null
+                    $trafficEnvironment = $fixtureEnvironment.Clone()
+                    $trafficEnvironment.AB_REST_TRAFFIC_CRON = '1'
+                    $server = Start-FixtureProcess $php $serverArgs $trafficEnvironment $site
+                    Wait-FixtureServer $server $url $prefix
+                    $null = Invoke-WebRequest -Uri $trigger -NoProxy -TimeoutSec 15
+                    $cron = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'release-cron-check') $mailEnvironment 30
+                    if ($cron.Code -ne 0) { throw "Native traffic-Cron check failed in lane $($laneConfig.Name). $($cron.Error.Trim())" }
+                    $null = Invoke-WebRequest -Uri $trigger -NoProxy -TimeoutSec 10
+                    Stop-FixtureProcess $server
+                    $trace = $server.Error.GetAwaiter().GetResult()
+                    $server = $null
+                    if ($trace -notmatch 'POST /wp-cron\.php\?doing_wp_cron=') {
+                        throw 'The PHP worker did not observe WordPress spawning its own Cron HTTP request.'
+                    }
+                    Write-Output $cron.Output.Trim()
+                    Write-Output 'PASS ordinary site traffic spawned a real loopback POST to core wp-cron.php.'
+                    $server = Start-FixtureProcess $php $serverArgs $fixtureEnvironment $site
+                    Wait-FixtureServer $server $url $prefix
+                } else {
+                    $cron = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'release-cron') $mailEnvironment
+                    if ($cron.Code -ne 0) { throw "Packaged notification callback failed in lane $($laneConfig.Name). $($cron.Error.Trim())" }
+                    Write-Output $cron.Output.Trim()
+                }
                 $theme = Invoke-FixtureProcess $php @('-d', 'zend.exception_ignore_args=1', $fixtureTool, 'release-classic') $fixtureEnvironment
                 if ($theme.Code -ne 0) { throw "Classic theme activation failed in lane $($laneConfig.Name). $($theme.Error.Trim())" }
                 Write-Output $theme.Output.Trim()

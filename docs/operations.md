@@ -6,6 +6,8 @@ AppointBridge stores receipt, confirmation, cancellation and rescheduling jobs w
 
 WordPress schedules a notification batch every five minutes. Each run processes a bounded number of jobs. Sites with little traffic or disabled WP-Cron can accumulate due jobs. Configure the site’s supported WordPress cron and mail transport and monitor the Notifications screen. AppointBridge does not know when a message arrives in an inbox.
 
+On low-traffic sites, configure the host's scheduler to run WordPress due events regularly, for example `wp cron event run --due-now` under the site's service account. Verify that the host-run job works before disabling WordPress's traffic-triggered spawning. Use Notifications to check the age and state of queued items, and review failures in the site's mail transport before retrying.
+
 - **Queued / Processing** show jobs waiting or claimed. A timed-out claim that never reached transport can be reclaimed.
 - **Accepted by mail transport** records a successful transport response. It does not establish inbox delivery.
 - **Transport failure** records known rejection after bounded retry. Known rejection retries after 5, 15 and 60 minutes while eligible. An operator can review a failed job for retry.

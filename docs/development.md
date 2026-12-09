@@ -112,3 +112,5 @@ pwsh -NoProfile -File tools/dev/start-rest-fixtures.ps1 -Lane Latest -ReleaseZip
 ```
 
 The release launcher creates its own prefix and WordPress installation, checks that the installed file bytes match the ZIP, and runs the lifecycle and public booking against synthetic records. Use a fresh fixture for a demonstration. Capture the receipt, find the reference in Bookings, and review the corresponding local message in Mailpit. For a clean slate rerun the fixture launcher. The teardown removes only the marked temporary tables and home directory. It does not reset another WordPress installation.
+
+Add `-TrafficCron` to a release fixture invocation to exercise native WordPress scheduling. The launcher checks that a due receipt stays queued during normal traffic while Cron is disabled. It then enables traffic-triggered Cron on that temporary site and verifies a real loopback request to `wp-cron.php`, mail acceptance in Mailpit, a retention pass and recurrence of both events.

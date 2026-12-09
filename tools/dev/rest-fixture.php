@@ -17,7 +17,7 @@ if ('cli-server' === PHP_SAPI) {
 }
 
 $action = $argv[1] ?? '';
-if (!in_array($action, ['setup', 'cleanup', 'retain', 'purge', 'release-classic', 'release-cron'], true)) {
+if (!in_array($action, ['setup', 'cleanup', 'retain', 'purge', 'release-classic', 'release-cron', 'release-cron-prepare', 'release-cron-check'], true)) {
 	exit(2);
 }
 
@@ -38,8 +38,8 @@ try {
 			removeFixture($site, $db, $prefix);
 		} elseif ('release-classic' === $action) {
 			switchReleaseFixtureTheme($site, $prefix);
-		} elseif ('release-cron' === $action) {
-			runReleaseFixtureCron($site, $prefix);
+		} elseif (str_starts_with($action, 'release-cron')) {
+			runReleaseFixtureCron($site, $prefix, $action);
 		} else {
 			verifyFixtureLifecycle($site, $db, $prefix, 'purge' === $action);
 		}
@@ -55,6 +55,10 @@ try {
 		echo "PASS installed and activated the pinned Twenty Twenty-One classic theme.\n";
 	} elseif ('release-cron' === $action) {
 		echo "PASS dispatched the scheduled notification hook and captured the installed package booking receipt in loopback Mailpit.\n";
+	} elseif ('release-cron-prepare' === $action) {
+		echo "PASS due receipt remained queued during ordinary traffic while automatic WP-Cron was disabled.\n";
+	} elseif ('release-cron-check' === $action) {
+		echo "PASS native WP-Cron rescheduled notification and retention events, captured one local receipt, and erased the aged terminal snapshot while preserving the active booking.\n";
 	}
 } catch (Throwable $failure) {
 	if (ob_get_level() > 0) {
@@ -279,7 +283,7 @@ define('WP_HOME', getenv('AB_REST_URL'));
 define('WP_SITEURL', WP_HOME);
 define('COOKIEHASH', md5(WP_SITEURL));
 define('WP_ENVIRONMENT_TYPE', 'local');
-define('DISABLE_WP_CRON', true);
+define('DISABLE_WP_CRON', '1' !== getenv('AB_REST_TRAFFIC_CRON'));
 define('AUTOMATIC_UPDATER_DISABLED', true);
 define('WP_HTTP_BLOCK_EXTERNAL', true);
 define('DISALLOW_FILE_EDIT', true);
@@ -297,8 +301,37 @@ PHP;
 require_once ABSPATH . WPINC . '/class-wpdb.php';
 $GLOBALS['wpdb'] = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, getenv('AB_REST_DB_HOST'));
 PHP;
+	$mail = <<<'PHP'
+<?php
+add_filter('pre_wp_mail', '__return_false', PHP_INT_MAX);
+
+function appointbridge_fixture_mail(string $recipient): void {
+	remove_filter('pre_wp_mail', '__return_false', PHP_INT_MAX);
+	add_filter('pre_wp_mail', static fn ($pre, array $args) => $args['to'] === [$recipient] && $args['attachments'] === [] ? $pre : false, PHP_INT_MAX, 2);
+	add_filter('wp_mail_from', static fn () => 'appointments@example.test', PHP_INT_MAX);
+	add_action('phpmailer_init', static function ($mailer) use ($recipient): void {
+		$mailer->isSMTP();
+		$mailer->Host = '127.0.0.1';
+		$mailer->Port = 18433;
+		$mailer->SMTPAuth = false;
+		$mailer->SMTPSecure = '';
+		$mailer->SMTPAutoTLS = false;
+		$mailer->Timeout = 5;
+		if ([$recipient] !== array_column($mailer->getToAddresses(), 0) || $mailer->getCcAddresses() || $mailer->getBccAddresses()) {
+			throw new RuntimeException('Unexpected fixture transport recipient.');
+		}
+	}, PHP_INT_MAX);
+}
+
+$prefix = getenv('AB_REST_PREFIX');
+if (defined('DOING_CRON') && DOING_CRON && '1' === getenv('AB_REST_TRAFFIC_CRON') && getenv('AB_REST_RELEASE_SHA256')
+	&& preg_match('/\Aabrest_[a-f0-9]{12}_\z/D', $prefix)
+) {
+	appointbridge_fixture_mail(str_replace('_', '-', rtrim($prefix, '_')) . '@example.test');
+}
+PHP;
 	$mu = $site . '/wp-content/mu-plugins';
-	if (!mkdir($mu) || false === file_put_contents($mu . '/fixture-no-mail.php', "<?php\nadd_filter('pre_wp_mail', '__return_false', PHP_INT_MAX);\n")
+	if (!mkdir($mu) || false === file_put_contents($mu . '/fixture-mail.php', $mail)
 		|| false === file_put_contents($site . '/wp-content/advanced-cache.php', $coreDatabase)
 		|| false === file_put_contents(dirname($site) . '/wp-config.php', $config)
 	) {
@@ -465,41 +498,75 @@ function switchReleaseFixtureTheme(string $site, string $prefix): void {
 	}
 }
 
-function runReleaseFixtureCron(string $site, string $prefix): void {
+function runReleaseFixtureCron(string $site, string $prefix, string $action): void {
 	if (!getenv('AB_REST_RELEASE_SHA256') || '1' !== getenv('AB_REST_RELEASE_MAIL')) {
 		throw new RuntimeException('An isolated production-archive mail fixture is required.');
 	}
 	loadOwnedFixture($site, $prefix);
 	$recipient = str_replace('_', '-', rtrim($prefix, '_')) . '@example.test';
 	$hook = 'appointbridge_process_notifications';
-	$event = wp_get_scheduled_event($hook);
-	verifyFixtureSchedules(1);
-	if (!$event || $event->timestamp > time() || !has_action($hook) || !has_action('appointbridge_process_retention')) {
-		throw new RuntimeException('Expected the plugin background events to be registered.');
-	}
-
-	remove_filter('pre_wp_mail', '__return_false', PHP_INT_MAX);
-	add_filter('pre_wp_mail', static fn ($pre, array $args) => $args['to'] === [$recipient] && $args['attachments'] === [] ? $pre : false, PHP_INT_MAX, 2);
-	add_filter('wp_mail_from', static fn () => 'appointments@example.test', PHP_INT_MAX);
-	add_action('phpmailer_init', static function ($mailer) use ($recipient): void {
-		$mailer->isSMTP();
-		$mailer->Host = '127.0.0.1';
-		$mailer->Port = 18433;
-		$mailer->SMTPAuth = false;
-		$mailer->SMTPSecure = '';
-		$mailer->SMTPAutoTLS = false;
-		$mailer->Timeout = 5;
-		if ([$recipient] !== array_column($mailer->getToAddresses(), 0) || $mailer->getCcAddresses() || $mailer->getBccAddresses()) {
-			throw new RuntimeException('Unexpected fixture transport recipient.');
-		}
-	}, PHP_INT_MAX);
+	$retentionHook = 'appointbridge_process_retention';
+	$proof = dirname($site) . '/scheduled-release-test.json';
 
 	$db = openFixtureDatabase();
 	try {
 		$table = $prefix . 'stlabab_';
 		$outbox = "`{$table}notification_outbox`";
-		$receipt = static fn () => $db->execute_query("SELECT n.id, n.state, LOWER(HEX(b.public_ref)) AS reference FROM `{$table}bookings` b "
+		$bookings = "`{$table}bookings`";
+		$requests = "`{$table}booking_requests`";
+		$receipt = static fn () => $db->execute_query("SELECT n.id, n.state, b.status AS booking_status, LOWER(HEX(b.public_ref)) AS reference FROM $bookings b "
 			. "JOIN `{$table}notification_outbox` n ON n.booking_id=b.id WHERE b.contact_email=? AND n.event_code=1", [$recipient])->fetch_assoc();
+		if ('release-cron-check' === $action) {
+			if (!is_file($proof)) {
+				throw new RuntimeException('Expected a prepared isolated traffic-Cron receipt.');
+			}
+			$prepared = json_decode((string) file_get_contents($proof), true, 8, JSON_THROW_ON_ERROR);
+			try {
+				$deadline = microtime(true) + 12.0;
+				do {
+					$current = $receipt();
+					$terminal = $db->execute_query("SELECT status, erased_utc, public_ref, customer_id, contact_email FROM $bookings WHERE id=?",
+						[$prepared['terminal']['id']])->fetch_assoc();
+					if (5 === (int) ($current['state'] ?? 0) && !empty($terminal['erased_utc'])) {
+						break;
+					}
+					usleep(100000);
+				} while (microtime(true) < $deadline);
+				wp_cache_delete('alloptions', 'options');
+				wp_cache_delete('cron', 'options');
+				$next = wp_get_scheduled_event($hook);
+				$retention = wp_get_scheduled_event($retentionHook);
+				if (5 !== (int) ($current['state'] ?? 0) || 1 !== (int) $current['booking_status'] || $prepared['reference'] !== $current['reference']
+					|| !$next || $next->timestamp <= $prepared['due'] || $next->timestamp <= time()
+				) {
+					throw new RuntimeException('Normal loopback traffic did not automatically process and reschedule the due receipt.');
+				}
+				$tombstone = $db->execute_query("SELECT tombstone, booking_id, fingerprint, receipt_ref FROM $requests WHERE scope_digest=UNHEX(?) AND key_hash=UNHEX(?)",
+					[$prepared['terminal']['scope_hex'], $prepared['terminal']['key_hex']])->fetch_assoc();
+				if (!$retention || 'hourly' !== $retention->schedule || $retention->timestamp <= time()
+					|| empty($terminal['erased_utc']) || (int) $prepared['terminal']['status'] !== (int) $terminal['status']
+					|| null !== $terminal['public_ref'] || null !== $terminal['customer_id'] || null !== $terminal['contact_email']
+					|| 1 !== (int) ($tombstone['tombstone'] ?? 0) || null !== $tombstone['booking_id'] || null !== $tombstone['fingerprint']
+					|| null !== $tombstone['receipt_ref'] || $db->execute_query("SELECT id FROM $outbox WHERE booking_id=? LIMIT 1", [$prepared['terminal']['id']])->fetch_row()
+				) {
+					throw new RuntimeException('Native retention did not preserve the terminal booking and remove its protected fields and obsolete jobs.');
+				}
+				verifyFixtureSchedules(1);
+				verifyReleaseMail($recipient, $current['reference']);
+			} finally {
+				restoreFixtureMailDates($db, $outbox, $prepared['other']);
+			}
+			if ($db->query("SELECT id FROM $outbox WHERE state IN (3, 7) LIMIT 1")->fetch_row()) {
+				throw new RuntimeException('Native WP-Cron left a protected notification unresolved.');
+			}
+			return;
+		}
+
+		$event = wp_get_scheduled_event($hook);
+		verifyFixtureSchedules(1);
+		if (!DISABLE_WP_CRON || !$event || $event->timestamp > time() || !has_action($hook) || !has_action($retentionHook)) {
+			throw new RuntimeException('Expected a due, registered background event with automatic Cron disabled.');
+		}
 		$before = $receipt();
 		if (1 !== (int) ($before['state'] ?? 0) || !preg_match('/\A[a-f0-9]{32}\z/D', $before['reference'] ?? '')) {
 			throw new RuntimeException('The installed package did not create its expected queued receipt.');
@@ -510,14 +577,35 @@ function runReleaseFixtureCron(string $site, string $prefix): void {
 		// Keep unrelated synthetic receipts in the queue without presenting a test-only
 		// transport refusal as an unknown submission by the installed package.
 		$other = $db->execute_query("SELECT id, next_attempt_utc FROM $outbox WHERE state=1 AND next_attempt_utc <= UTC_TIMESTAMP() AND id <> ?", [$before['id']])->fetch_all(MYSQLI_ASSOC);
+		$prepared = false;
 		try {
 			foreach ($other as $job) {
 				$db->execute_query("UPDATE $outbox SET next_attempt_utc=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE id=? AND state=1", [$job['id']]);
 			}
+			if ('release-cron-prepare' === $action) {
+				$terminal = $db->query("SELECT b.id, b.status, HEX(r.scope_digest) AS scope_hex, HEX(r.key_hash) AS key_hex FROM $bookings b"
+					. " JOIN $requests r ON r.booking_id=b.id WHERE b.status IN (3,4,5) AND b.erased_utc IS NULL AND b.public_ref IS NOT NULL"
+					. ' AND b.contact_email IS NOT NULL AND r.tombstone=0 ORDER BY b.id LIMIT 1')->fetch_assoc();
+				$retention = wp_get_scheduled_event($retentionHook);
+				if (!$terminal || !$retention || 'hourly' !== $retention->schedule
+					|| true !== wp_unschedule_event($retention->timestamp, $retentionHook, $retention->args, true)
+					|| true !== wp_schedule_event(time() - 1, $retention->schedule, $retentionHook, $retention->args, true)
+				) {
+					throw new RuntimeException('Could not prepare the owned terminal-booking retention schedule.');
+				}
+				$db->execute_query("UPDATE $bookings SET terminal_utc=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3651 DAY) WHERE id=?", [$terminal['id']]);
+				if (file_exists($proof) || false === file_put_contents($proof, json_encode(['due' => $event->timestamp,
+					'reference' => $before['reference'], 'other' => $other, 'terminal' => $terminal], JSON_THROW_ON_ERROR), LOCK_EX)) {
+					throw new RuntimeException('Could not record owned scheduled fixture state.');
+				}
+				$prepared = true;
+				return;
+			}
+			appointbridge_fixture_mail($recipient);
 			do_action_ref_array($hook, $event->args);
 		} finally {
-			foreach ($other as $job) {
-				$db->execute_query("UPDATE $outbox SET next_attempt_utc=? WHERE id=? AND state=1", [$job['next_attempt_utc'], $job['id']]);
+			if (!$prepared) {
+				restoreFixtureMailDates($db, $outbox, $other);
 			}
 		}
 		if ($db->query("SELECT id FROM $outbox WHERE state IN (3, 7) LIMIT 1")->fetch_row()) {
@@ -526,18 +614,28 @@ function runReleaseFixtureCron(string $site, string $prefix): void {
 		if (5 !== (int) ($receipt()['state'] ?? 0)) {
 			throw new RuntimeException('The scheduled callback did not record transport acceptance.');
 		}
-		$context = stream_context_create(['http' => ['timeout' => 5, 'follow_location' => 0, 'max_redirects' => 0]]);
-		$mailpit = static fn (string $path) => json_decode((string) file_get_contents('http://127.0.0.1:18434/api/v1/' . $path, false, $context), true, 32, JSON_THROW_ON_ERROR);
-		$messages = $mailpit('search?query=' . rawurlencode('to:' . $recipient))['messages'];
-		if (count($messages) !== 1 || 'Booking request received' !== $messages[0]['Subject']) {
-			throw new RuntimeException('Expected one genuine booking receipt in the local mail catcher.');
-		}
-		$message = $mailpit('message/' . rawurlencode($messages[0]['ID']));
-		if (!str_contains($message['Text'], strtoupper($before['reference'])) && !str_contains($message['Text'], $before['reference'])) {
-			throw new RuntimeException('The captured message does not contain the committed booking reference.');
-		}
+		verifyReleaseMail($recipient, $before['reference']);
 	} finally {
 		$db->close();
+	}
+}
+
+function restoreFixtureMailDates(mysqli $db, string $outbox, array $jobs): void {
+	foreach ($jobs as $job) {
+		$db->execute_query("UPDATE $outbox SET next_attempt_utc=? WHERE id=? AND state=1", [$job['next_attempt_utc'], $job['id']]);
+	}
+}
+
+function verifyReleaseMail(string $recipient, string $reference): void {
+	$context = stream_context_create(['http' => ['timeout' => 5, 'follow_location' => 0, 'max_redirects' => 0]]);
+	$mailpit = static fn (string $path) => json_decode((string) file_get_contents('http://127.0.0.1:18434/api/v1/' . $path, false, $context), true, 32, JSON_THROW_ON_ERROR);
+	$messages = $mailpit('search?query=' . rawurlencode('to:' . $recipient))['messages'];
+	if (count($messages) !== 1 || 'Booking request received' !== $messages[0]['Subject']) {
+		throw new RuntimeException('Expected one genuine booking receipt in the local mail catcher.');
+	}
+	$message = $mailpit('message/' . rawurlencode($messages[0]['ID']));
+	if (!str_contains(strtolower($message['Text']), $reference)) {
+		throw new RuntimeException('The captured message does not contain the committed booking reference.');
 	}
 }
 
