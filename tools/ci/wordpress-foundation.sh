@@ -9,6 +9,14 @@ esac
 
 : "${WP_VERSION:?Set the exact WordPress fixture version.}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+release_zip=""
+if [[ -n ${RELEASE_ZIP:-} ]]; then
+  if [[ $RELEASE_ZIP != *.zip || ! -f $RELEASE_ZIP || ! -r $RELEASE_ZIP ]]; then
+    echo 'RELEASE_ZIP must be a readable local ZIP file.' >&2
+    exit 2
+  fi
+  release_zip="$(realpath -e -- "$RELEASE_ZIP")"
+fi
 fixture="$(mktemp -d)"
 label="appointbridge-ci-$(openssl rand -hex 6)"
 container=""
@@ -80,10 +88,15 @@ PHP
 php "$fixture/install.php" "$fixture/wordpress"
 
 plugin="$fixture/wordpress/wp-content/plugins/appointbridge"
-mkdir -p "$plugin"
-cp "$repo"/{appointbridge.php,uninstall.php,readme.txt,composer.json,composer.lock} "$plugin/"
-cp -R "$repo/src" "$repo/blocks" "$plugin/"
-COMPOSER_ROOT_VERSION=0.1.0 composer --working-dir="$plugin" install --no-dev --no-interaction --classmap-authoritative
+if [[ -n $release_zip ]]; then
+  wp plugin install "$release_zip"
+else
+  # Keep source-only lifecycle verification available for local CLI runs.
+  mkdir -p "$plugin"
+  cp "$repo"/{appointbridge.php,uninstall.php,readme.txt,composer.json,composer.lock} "$plugin/"
+  cp -R "$repo/src" "$repo/blocks" "$plugin/"
+  COMPOSER_ROOT_VERSION=0.1.0 composer --working-dir="$plugin" install --no-dev --no-interaction --classmap-authoritative
+fi
 wp plugin activate appointbridge
 APPOINTBRIDGE_ALLOW_FIXTURES=1 wp eval-file "$repo/tools/dev/verify-foundation.php"
 

@@ -50,8 +50,38 @@ jobs:
           extensions: mysqli, mbstring, curl, openssl, zip
           tools: composer:2.11.3, wp-cli:2.12.0
           coverage: none
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - name: Verify frontend source and dependencies
+        if: matrix.php == '8.3'
+        run: |
+          npm run typecheck
+          npm test
+          npm audit
+      - name: Build and compare clean production ZIPs
+        id: package
+        shell: bash
+        run: |
+          package_dir="$(mktemp -d "$RUNNER_TEMP/appointbridge-release.XXXXXXXX")"
+          composer="$(command -v composer)"
+          node tools/build/release.mjs --composer "$composer" --out-dir "$package_dir/first"
+          node tools/build/release.mjs --composer "$composer" --out-dir "$package_dir/second"
+          shopt -s nullglob
+          first=("$package_dir"/first/appointbridge-*.zip)
+          second=("$package_dir"/second/appointbridge-*.zip)
+          [[ ${#first[@]} -eq 1 && ${#second[@]} -eq 1 ]]
+          cmp "${first[0]}" "${second[0]}"
+          cmp "${first[0]%.zip}.inventory.json" "${second[0]%.zip}.inventory.json"
+          unzip -tq "${first[0]}"
+          printf 'zip=%s\n' "${first[0]}" >> "$GITHUB_OUTPUT"
       - name: Verify WordPress lifecycle and booking on InnoDB
         env:
           DB_IMAGE: ${{ matrix.image }}
           WP_VERSION: ${{ matrix.wordpress }}
-        run: bash tools/ci/wordpress-foundation.sh
+          RELEASE_ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          : "${RELEASE_ZIP:?The production ZIP was not passed to WordPress verification.}"
+          bash tools/ci/wordpress-foundation.sh
