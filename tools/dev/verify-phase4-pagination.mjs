@@ -13,7 +13,7 @@ const { admin, bookings: bookingReader, customers: customerReader, none } = JSON
 const seed = JSON.parse(process.env.AB_PAGINATION_SEED);
 assert(seed?.history_count >= 51 && seed?.customers >= 51 && seed?.suppressed_jobs >= 51, 'Expected complete synthetic pagination seed evidence.');
 const lane = process.env.AB_REVIEW_LANE;
-assert(['Floor', 'Current'].includes(lane), 'Expected a configured fixture lane.');
+assert(['Floor', 'Current', 'Latest'].includes(lane), 'Expected a configured fixture lane.');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const play = join(root, '.appointbridge-dev', 'browser-tools', 'node_modules', 'playwright-core', 'index.mjs');
 const { chromium, request } = await import(pathToFileURL(play).href);
