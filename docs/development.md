@@ -74,7 +74,13 @@ npm run build
 composer install --no-dev --classmap-authoritative
 ```
 
-A production package contains `appointbridge.php`, `uninstall.php`, `readme.txt`, `composer.json`, `composer.lock`, `src/`, `blocks/`, the five files produced in `build/`, and the production-only `vendor/`. Development dependencies, internal records and fixture tools stay outside the package. Assets are compiled during packaging. WordPress installers do not need Node.js or Composer at runtime.
+A production package contains the plugin bootstrap, uninstall entry point, PHP source, blocks, compiled assets, production-only Composer autoloader, WordPress readme and license notices. Use locked dependencies and the release builder from the checkout after `npm ci --ignore-scripts`:
+
+```sh
+node tools/build/release.mjs --php /path/to/php --composer /path/to/composer.phar --out-dir dist/candidate
+```
+
+The builder compiles assets and Composer autoloading in fresh staging directories. Compare SHA-256 values from two independent builds and keep the generated inventory with the candidate. Install the ZIP with the WordPress plugin installer. WordPress sites do not need Node.js or Composer to use the packaged plugin.
 
 The admin bundle uses WordPress's React runtime. The public form has no React dependency and mounts only when the plugin renders the booking block or shortcode. The native editor preview describes configuration and never mounts a live booking form.
 
