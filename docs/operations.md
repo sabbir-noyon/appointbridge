@@ -28,6 +28,8 @@ Periodic hourly batches use the configured retention interval, initially 365 day
 
 During schema upgrade AppointBridge temporarily stops admitting database work. Large historical queues are migrated in checked batches. If an administrator sees the upgrade notice after an interrupted batch, revisit the administration screen to resume. Keep a backup before database upgrades. A disabled or low-traffic scheduler may delay retention.
 
+After restoring a database out of band, keep public booking and scheduled jobs paused. Restore the matching plugin and configuration, perform guarded schema verification before reopening the site, and confirm the AppointBridge tables have the expected InnoDB engine, ownership, columns and indexes. Validate a representative read and a synthetic booking on an isolated copy before resuming traffic. Routine requests use the ready schema gate established by the installer and migrations.
+
 ## Public booking admission
 
 The plugin uses the connection peer and ignores forwarding headers. Deployments behind a shared proxy or NAT can share a budget. Public requests use fixed windows and keyed, expiring subject digests. The generic Retry-After is a minimum retry hint. Separate replay allowance protects a known booking intent after new-request throttling. Booking attempts admitted before a business conflict still count against quota. Distributed abuse, targeted email throttling, pending capacity holds and contention on the shared write guard remain deployment considerations.

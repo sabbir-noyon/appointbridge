@@ -1,5 +1,21 @@
 # AppointBridge
 
-AppointBridge is a standalone WordPress service booking and management plugin. It connects a guarded appointment engine to a WordPress admin workspace and a public booking form. Use the native AppointBridge Booking block or the `[appointbridge_booking]` shortcode.
+AppointBridge is a single-site WordPress plugin for appointment requests. A business can publish services, assign staff, set working hours and date exceptions, and manage requests from the WordPress administration workspace. Customers choose from available appointments and receive a reference for their pending request.
 
-Start with the [developer setup](docs/development.md) and the [compatibility matrix](docs/compatibility.md). The [REST API reference](docs/rest-api.md) documents permissions, request contracts and retry behavior. The [booking engine](docs/booking-engine.md) and [storage design](docs/storage.md) document scheduling, transaction ownership and real-database verification.
+## Getting started
+
+1. Check the [runtime requirements](docs/compatibility.md), configure verified database TLS for TCP connections, and back up WordPress.
+2. Upload the compiled ZIP under **Plugins → Add New Plugin** and activate AppointBridge. Configure the business time zone, booking limits and privacy notice.
+3. Create a service and staff member, assign the service, and set weekly hours. Add a dated closure or replacement schedule when necessary.
+4. Publish the **AppointBridge Booking** block or `[appointbridge_booking]` shortcode. Open the page as a visitor and verify service discovery and available times.
+
+Use **Bookings** to confirm, reschedule, cancel or close appointments. Use **Customers** to search records and maintain current contact details. [Notifications, privacy and operations](docs/operations.md) covers scheduled mail, reconciliation, contact snapshots, personal-data tools, retention and uninstall behavior.
+
+## Development
+
+- [Build, package and run verification](docs/development.md)
+- [REST permissions, request contracts and errors](docs/rest-api.md)
+- [Scheduling, transactions and booking verification](docs/booking-engine.md)
+- [Storage and data model](docs/storage.md)
+
+The project is distributed under [GPL-2.0-or-later](LICENSE.txt). See [third-party notices](THIRD-PARTY-NOTICES.md) for packaged attribution and dependencies supplied by WordPress.

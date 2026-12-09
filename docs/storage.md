@@ -4,6 +4,22 @@ AppointBridge stores authoritative booking data in plugin-owned InnoDB tables. W
 
 The closed table namespace is the WordPress prefix followed by `stlabab_`. The longest reserved table name admits up to 37 ASCII characters of WordPress prefix. Each table carries an ownership marker. A valid schema gate is required to adopt or purge existing tables. An occupied namespace with a missing gate requires operator repair.
 
+```mermaid
+flowchart LR
+    WP[WordPress admin and public booking] --> API[AppointBridge REST API]
+    API --> Gate[Schema admission and transaction]
+    Gate --> Catalog[Services, staff assignments and schedules]
+    Gate --> Booking[Bookings and contact snapshots]
+    Catalog --> Booking
+    Customer[Customer profiles] --- Booking
+    Booking --> Capacity[Reserved staff time]
+    Booking --> Intent[Replay records and tombstones]
+    Booking --> Audit[Booking audit history]
+    Booking --> Outbox[Notification outbox]
+    Outbox --> Cron[WordPress scheduled worker]
+    Cron --> Mail[WordPress mail transport]
+```
+
 ## Admission and upgrades
 
 Every operation takes a shared lock on the schema gate and checks the owner, exact version and maintenance flag. Readers can then use a consistent snapshot. Writers acquire the separate mutation guard before accessing business state. Migrations acquire a named lock, drain admitted transactions, and persist maintenance before issuing DDL. DDL steps are repeatable and checked against table ownership, column definitions, indexes and engine. After an interruption, rerun the normal activation or upgrade from a healthy connection. Readiness is restored only after all postconditions pass. The WordPress schema version option is an upgrade hint; the SQL gate is authoritative.
