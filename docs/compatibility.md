@@ -8,10 +8,11 @@ AppointBridge targets single-site WordPress 6.9 or later, 64-bit PHP with mysqli
 | --- | --- | --- | --- | --- |
 | Minimum | 6.9.12 | 8.3.37 | MariaDB 10.11.20 | Exact ZIP installation, Foundation, real REST, two theme types, browser operations and pagination, local notification receipt and uninstall variants passed. |
 | Maintained WordPress | 7.2 | 8.5.13 | MySQL 8.4.13 (vendor package update 8.4.13.1) | Same exact-package coverage as the minimum lane. |
+| LocalWP | 7.2 | 8.3.37 | MySQL 8.4.0 | Exact RC 2 ZIP, administration and guest booking, confirmation, local mail, TLS 1.3 and unrelated-CA rejection, and persistence after restart. |
 | Foundation reference | 7.1.5 | 8.5.13 | MariaDB 10.11.20 and MySQL 8.4.13 | Lifecycle, guarded storage and verified TLS. |
 | Alternate PHP | 7.2 | 8.4.28 | MySQL 8.4.13 | ZIP install, activation, real REST, guest booking, both theme types, scheduled notification callback, retain/delete/reinstall and opt-in purge passed. |
 
-Both Linux WordPress lanes run lifecycle checks and the standalone booking regression against their disposable InnoDB container over verified TLS. The booking regression covers independent-session intake races, competing catalog and booking writes, and scheduling boundaries. [Latest verified hosted baseline](https://github.com/sabbir-noyon/appointbridge/actions/runs/48039423710) · [Foundation workflow](../.github/workflows/foundation.yml)
+Both hosted Linux WordPress lanes run lifecycle checks and the standalone booking regression against disposable InnoDB containers over verified TLS. The booking regression covers independent-session intake races, competing catalog and booking writes, and scheduling boundaries. The hosted baseline qualified RC 1 on WordPress 6.9.12 with MariaDB and 7.1.5 with MySQL. RC 2 qualification in the table above uses local fixtures. [Verified hosted RC 1 baseline](https://github.com/sabbir-noyon/appointbridge/actions/runs/48322108332) · [Foundation workflow](../.github/workflows/foundation.yml)
 
 The core booking suite passed on native Windows with PHP 8.3.37 and 8.5.13 against MariaDB 10.11.20 and MySQL 8.4.13. The separate real-engine fault suite verifies write rejection and rollback, lock handling, and recovery after a lost commit acknowledgment. It uses the native Windows fixtures and passed on both engines. [Booking verification guide](booking-engine.md)
 

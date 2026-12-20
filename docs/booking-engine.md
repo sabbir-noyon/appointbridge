@@ -1,6 +1,6 @@
 # Core booking engine
 
-The booking engine and catalog are internal PHP application services. They run against the existing version-one schema. A transport adapter must authorize administrator operations before passing the actor ID and supply the actual transport peer for public admission. These services install no public endpoints and send no email.
+The booking engine and catalog are internal PHP application services backed by AppointBridge schema version 2. A transport adapter authorizes administrator operations before passing the actor ID and supplies the actual transport peer for public admission. The WordPress REST integration exposes the endpoints, and the notification worker handles email.
 
 ## Scheduling and writes
 
