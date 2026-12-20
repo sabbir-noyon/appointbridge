@@ -7,7 +7,9 @@ const base = new URL(process.env.AB_REST_URL ?? 'about:blank');
 const prefix = process.env.AB_RELEASE_FIXTURE_PREFIX ?? '';
 const stage = process.env.AB_RELEASE_STAGE;
 const lane = process.env.AB_REVIEW_LANE;
-if (process.env.APPOINTBRIDGE_ALLOW_FIXTURES !== '1' || !process.env.AB_REST_SESSION || !process.env.AB_REVIEW_EDGE
+const engine = process.env.AB_RELEASE_BROWSER ?? 'chromium';
+if (process.env.APPOINTBRIDGE_ALLOW_FIXTURES !== '1' || !process.env.AB_REST_SESSION
+    || !['chromium', 'firefox', 'webkit'].includes(engine) || (engine === 'chromium' && !process.env.AB_REVIEW_EDGE)
     || base.protocol !== 'http:' || base.hostname !== '127.0.0.1' || !base.port
     || !/^abrest_[a-f0-9]{12}_$/.test(prefix) || !/^[a-f0-9]{64}$/.test(process.env.AB_RELEASE_SHA256 ?? '')
     || !['fresh', 'block', 'classic'].includes(stage) || !['Floor', 'Current', 'Latest'].includes(lane)) {
@@ -17,7 +19,7 @@ if (process.env.APPOINTBRIDGE_ALLOW_FIXTURES !== '1' || !process.env.AB_REST_SES
 const { admin } = JSON.parse(process.env.AB_REST_SESSION);
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const modulePath = join(root, '.appointbridge-dev/browser-tools/node_modules/playwright-core/index.mjs');
-const { chromium } = await import(pathToFileURL(modulePath).href);
+const playwright = await import(pathToFileURL(modulePath).href);
 const guard = await fetch(new URL('/__appointbridge_fixture_' + prefix, base), { redirect: 'error' });
 assert(guard.ok && (await guard.text()) === prefix, 'The expected disposable WordPress fixture did not respond.');
 let gallery;
@@ -28,8 +30,12 @@ if (process.env.AB_REVIEW_SCREENSHOTS) {
     assert(folder && !isAbsolute(folder) && !folder.split(/[\\/]/).includes('..'), 'Use an existing private reviews subdirectory.');
 }
 
-const browser = await chromium.launch({ executablePath: process.env.AB_REVIEW_EDGE, headless: true });
+const browser = await playwright[engine].launch({
+    headless: true,
+    executablePath: engine === 'chromium' ? process.env.AB_REVIEW_EDGE : undefined,
+});
 try {
+    console.log(`Release browser: ${engine} ${browser.version()}.`);
     const context = await browser.newContext({ viewport: { width: 1440, height: 980 } });
     await context.route('**/*', (route) => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
     const page = await context.newPage();
@@ -52,7 +58,8 @@ try {
     }
 
     async function shot(locator, label) {
-        if (gallery) await locator.screenshot({ path: join(gallery, `${lane}-release-${stage}-${label}.png`), animations: 'disabled',
+        const suffix = engine === 'chromium' ? '' : `-${engine}`;
+        if (gallery) await locator.screenshot({ path: join(gallery, `${lane}-release-${stage}-${label}${suffix}.png`), animations: 'disabled',
             mask: [locator.locator('input:not([type="checkbox"])')], maskColor: '#f1f5f9' });
     }
 
