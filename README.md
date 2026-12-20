@@ -1,6 +1,10 @@
 # AppointBridge
 
+**Service Booking & Management System**
+
 AppointBridge is a single-site WordPress plugin for appointment requests. A business can publish services, assign staff, set working hours and date exceptions, and manage requests from the WordPress administration workspace. Customers choose from available appointments and receive a reference for their pending request.
+
+Built with WordPress, PHP, React, TypeScript, and MySQL or MariaDB using InnoDB.
 
 ## Getting started
 
@@ -18,4 +22,4 @@ Use **Bookings** to confirm, reschedule, cancel or close appointments. Use **Cus
 - [Scheduling, transactions and booking verification](docs/booking-engine.md)
 - [Storage and data model](docs/storage.md)
 
-The project is distributed under [GPL-2.0-or-later](LICENSE.txt). See [third-party notices](THIRD-PARTY-NOTICES.md) for packaged attribution and dependencies supplied by WordPress.
+Maintained by [Sabbir Noyon](https://www.sabbirnoyon.com). The project is licensed under [GPL-2.0-or-later](LICENSE.txt). See [third-party notices](THIRD-PARTY-NOTICES.txt) for packaged attribution and dependencies supplied by WordPress.

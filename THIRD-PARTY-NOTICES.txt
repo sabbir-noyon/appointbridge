@@ -1,6 +1,6 @@
-# Third-party notices
+Third-party notices
 
-AppointBridge is licensed under GPL-2.0-or-later. See [LICENSE.txt](LICENSE.txt).
+AppointBridge is licensed under GPL-2.0-or-later. See LICENSE.txt.
 
 The package includes Composer-generated PHP autoload support. Composer is copyright Nils Adermann and Jordi Boggiano and is distributed under the MIT license. The full notice is included as `vendor/composer/LICENSE`.
 

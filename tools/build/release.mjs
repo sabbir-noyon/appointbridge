@@ -10,13 +10,13 @@ import { releaseZip } from './release-zip.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const slug = 'appointbridge';
 const assets = ['admin.css', 'admin.js', 'block.js', 'public.css', 'public.js'];
-const releaseDocs = ['LICENSE.txt', 'THIRD-PARTY-NOTICES.md'];
+const releaseDocs = ['LICENSE.txt', 'THIRD-PARTY-NOTICES.txt'];
 const allowedAutoload = /^(?:autoload_(?:classmap|namespaces|psr4|real|static)|ClassLoader|InstalledVersions|installed|platform_check)\.php$|^installed\.json$|^LICENSE$/;
 const { values } = parseArgs({
   options: {
     php: { type: 'string', default: 'php' },
     composer: { type: 'string' },
-    candidate: { type: 'string', default: '1' },
+    candidate: { type: 'string', default: '2' },
     'out-dir': { type: 'string' },
   },
 });
@@ -28,6 +28,7 @@ const versionLine = (text, name) => text.match(new RegExp('^[ \\t*]*' + name + '
 const pkg = await json(root, 'package.json');
 const npmLock = await json(root, 'package-lock.json');
 const currentBuildTool = await json(root, 'node_modules/esbuild/package.json');
+const composerManifest = await json(root, 'composer.json');
 const composerLock = await json(root, 'composer.lock');
 const block = await json(root, 'blocks/booking/block.json');
 const main = await readFile(join(root, 'appointbridge.php'), 'utf8');
@@ -145,6 +146,12 @@ try {
     // Use the repository's canonical LF text regardless of checkout newline settings.
     data: Buffer.from((await readFile(join(stage, path), 'utf8')).replaceAll('\r\n', '\n')),
   })));
+  const { name, description, type, license, require: requirements, autoload } = composerManifest;
+  entries.push({
+    path: `${slug}/composer.json`,
+    data: Buffer.from(JSON.stringify({ name, description, type, license, require: requirements, autoload }, null, 2) + '\n'),
+  });
+  entries.sort((left, right) => Buffer.compare(Buffer.from(left.path), Buffer.from(right.path)));
   if (entries.length >= 65535 || entries.reduce((total, entry) => total + entry.data.length, 0) > 64 * 1024 * 1024) {
     throw new Error('The release inventory exceeds the supported archive size.');
   }

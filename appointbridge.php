@@ -3,6 +3,8 @@
  * Plugin Name: AppointBridge
  * Description: Manage services, staff schedules, and appointment bookings.
  * Version: 0.1.0
+ * Author: Sabbir Noyon
+ * Author URI: https://www.sabbirnoyon.com
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * License: GPL-2.0-or-later

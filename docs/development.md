@@ -82,7 +82,7 @@ A production package contains the plugin bootstrap, uninstall entry point, PHP s
 node tools/build/release.mjs --php /path/to/php --composer /path/to/composer.phar --out-dir dist/candidate
 ```
 
-The builder compiles assets and Composer autoloading in fresh staging directories. Compare SHA-256 values from two independent builds and keep the generated inventory with the candidate. Install the ZIP with the WordPress plugin installer. WordPress sites do not need Node.js or Composer to use the packaged plugin.
+The builder compiles assets and Composer autoloading in fresh staging directories. It includes a runtime-only Composer manifest without development dependencies or scripts. Compare ZIP and inventory bytes from two independent builds. Keep the inventory with the candidate and pass its top-level `sha256` value to the fixture launcher. This value hashes the ZIP bytes. A separately computed checksum of the JSON inventory only verifies that JSON file. Install the ZIP with the WordPress plugin installer. WordPress sites do not need Node.js or Composer to use the packaged plugin.
 
 The admin bundle uses WordPress's React runtime. The public form has no React dependency and mounts only when the plugin renders the booking block or shortcode. The native editor preview describes configuration and never mounts a live booking form.
 
@@ -105,8 +105,9 @@ The suite drives real HTTP and WordPress cookie sessions. Run the standalone boo
 For installed-package verification, stage the official WordPress ZIP for the chosen lane and the [Twenty Twenty-One 2.9 theme](https://wordpress.org/themes/twentytwentyone/) ZIP as `twentytwentyone.2.9.zip` in `.appointbridge-dev/downloads`. The classic theme SHA-256 is `51d4ac1dcaef18b0e35a1a313bce8115d3aa4ff315bb1143f95c223c38817d8b`. `Latest` uses [WordPress 7.2](https://wordpress.org/wordpress-7.2.zip) as `wordpress-7.2.zip`, with publisher SHA-1 `9f3496c6e1d8f6a7d7fe14fffaf9d67af2cb8e17`. Start the project-local no-relay Mailpit listeners before running the release fixture.
 
 ```powershell
-$zip = (Resolve-Path 'dist/candidate/appointbridge-0.1.0-rc.1.zip').Path
-$sha = (Get-Content -LiteralPath 'dist/candidate/appointbridge-0.1.0-rc.1.inventory.json' -Raw | ConvertFrom-Json).sha256
+$zip = (Resolve-Path 'dist/candidate/appointbridge-0.1.0-rc.2.zip').Path
+$sha = (Get-Content -LiteralPath 'dist/candidate/appointbridge-0.1.0-rc.2.inventory.json' -Raw | ConvertFrom-Json).sha256
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $sha) { throw 'ZIP checksum mismatch' }
 pwsh -NoProfile -File tools/dev/start-rest-fixtures.ps1 -Lane Floor -ReleaseZip $zip -ReleaseSha256 $sha -Browser -Pagination -Foundation
 pwsh -NoProfile -File tools/dev/start-rest-fixtures.ps1 -Lane Latest -ReleaseZip $zip -ReleaseSha256 $sha -Browser -Pagination -Foundation
 ```
